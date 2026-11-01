@@ -243,7 +243,7 @@ func (h HostKey) Pin() error {
 		return err
 	}
 	if _, err := f.WriteString(h.Line + "\n"); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	return f.Close()

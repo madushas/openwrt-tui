@@ -53,13 +53,13 @@ func cmdProfiles(args []string, out io.Writer) error {
 			return err
 		}
 		if len(ps) == 0 {
-			fmt.Fprintf(out, "no saved routers yet; add one with: owrt-tui profiles add <name> <user@host>\n(file: %s)\n", st.Path)
+			_, _ = fmt.Fprintf(out, "no saved routers yet; add one with: owrt-tui profiles add <name> <user@host>\n(file: %s)\n", st.Path)
 			return nil
 		}
 		tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(tw, "NAME\tTARGET\tPORT\tKEY\tNOTE")
+		_, _ = fmt.Fprintln(tw, "NAME\tTARGET\tPORT\tKEY\tNOTE")
 		for _, p := range ps {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", p.Name, p.Target, p.Port, p.Identity, p.Note)
+			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", p.Name, p.Target, p.Port, p.Identity, p.Note)
 		}
 		return tw.Flush()
 	}
@@ -136,7 +136,7 @@ func (g globals) openNamed(ctx context.Context, name string) (*session.Session, 
 	defer cancel()
 	s, err := session.Connect(cctx, t, true)
 	if err != nil {
-		t.Close()
+		_ = t.Close()
 		return nil, nil, fmt.Errorf("connecting to %s: %w", name, err)
 	}
 	return s, t, nil
@@ -147,7 +147,7 @@ func (g globals) loadConfigs(ctx context.Context, name string) ([]uci.Config, er
 	if err != nil {
 		return nil, err
 	}
-	defer t.Close()
+	defer func() { _ = t.Close() }()
 	cctx, cancel := context.WithTimeout(ctx, g.timeout)
 	defer cancel()
 	return s.LoadUCI(cctx)
@@ -195,6 +195,6 @@ func cmdCompare(g globals, args []string, out io.Writer) error {
 	if *cfg != "" {
 		opt.Configs = strings.Split(*cfg, ",")
 	}
-	fmt.Fprint(out, compare.Format(compare.Compare(a, b, opt), names[0], names[1]))
+	_, _ = fmt.Fprint(out, compare.Format(compare.Compare(a, b, opt), names[0], names[1]))
 	return nil
 }

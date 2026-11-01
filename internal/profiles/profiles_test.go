@@ -65,7 +65,7 @@ func TestValidate(t *testing.T) {
 
 func TestCorruptFileIsAnErrorNotAnEmptyList(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "p.json")
-	os.WriteFile(p, []byte("{not json"), 0o600)
+	_ = os.WriteFile(p, []byte("{not json"), 0o600)
 	s := &Store{Path: p}
 	if _, err := s.List(); err == nil {
 		t.Fatal("corrupt file read as empty; a Put would then overwrite it")

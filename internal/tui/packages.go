@@ -205,9 +205,9 @@ func (p *packagesScreen) plan(remove bool) (screen, tea.Cmd) {
 			return pkgTextMsg{err: fmt.Errorf("%s\n%s", err, plan.Raw)}
 		}
 		var b strings.Builder
-		fmt.Fprintf(&b, "Dry run: %s %s (nothing changed yet)\n", verb, name)
+		_, _ = fmt.Fprintf(&b, "Dry run: %s %s (nothing changed yet)\n", verb, name)
 		for _, a := range plan.Actions {
-			fmt.Fprintf(&b, "  %-12s %s %s\n", a.Verb, a.Name, a.Version)
+			_, _ = fmt.Fprintf(&b, "  %-12s %s %s\n", a.Verb, a.Name, a.Version)
 		}
 		if len(plan.Actions) == 0 {
 			b.WriteString("  (no actions reported)\n")

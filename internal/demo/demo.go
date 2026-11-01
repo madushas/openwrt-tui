@@ -421,9 +421,9 @@ func demoBackup() string {
 	zw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(zw)
 	body := []byte("config interface 'lan'\n")
-	tw.WriteHeader(&tar.Header{Name: "etc/config/network", Mode: 0o600, Size: int64(len(body))})
-	tw.Write(body)
-	tw.Close()
-	zw.Close()
+	_ = tw.WriteHeader(&tar.Header{Name: "etc/config/network", Mode: 0o600, Size: int64(len(body))})
+	_, _ = tw.Write(body)
+	_ = tw.Close()
+	_ = zw.Close()
 	return base64.StdEncoding.EncodeToString(buf.Bytes()) + "\n"
 }

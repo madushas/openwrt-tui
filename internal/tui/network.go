@@ -365,7 +365,7 @@ func maskBits(m string) string {
 	ones := 0
 	for _, p := range strings.Split(m, ".") {
 		var v int
-		fmt.Sscanf(p, "%d", &v)
+		_, _ = fmt.Sscanf(p, "%d", &v)
 		for ; v > 0; v = (v << 1) & 0xff {
 			ones++
 		}

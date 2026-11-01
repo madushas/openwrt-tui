@@ -113,9 +113,9 @@ func TestRecentOrderAndLimit(t *testing.T) {
 
 func TestPubKeys(t *testing.T) {
 	d := t.TempDir()
-	os.WriteFile(filepath.Join(d, "id_ed25519.pub"), []byte("ssh-ed25519 AAAAC3Nza me@laptop\n"), 0o644)
-	os.WriteFile(filepath.Join(d, "evil.pub"), []byte("ssh-ed25519 AAAA\" ; rm -rf x\n"), 0o644)
-	os.WriteFile(filepath.Join(d, "junk.pub"), []byte("not a key\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(d, "id_ed25519.pub"), []byte("ssh-ed25519 AAAAC3Nza me@laptop\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(d, "evil.pub"), []byte("ssh-ed25519 AAAA\" ; rm -rf x\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(d, "junk.pub"), []byte("not a key\n"), 0o644)
 	ks := PubKeys(d)
 	if len(ks) != 1 || ks[0].Comment != "me@laptop" || filepath.Base(ks[0].Private) != "id_ed25519" {
 		t.Fatalf("got %+v", ks)
@@ -127,11 +127,11 @@ func TestNewKeyPathNeverOverwrites(t *testing.T) {
 	if p := NewKeyPath(d); filepath.Base(p) != "id_ed25519" {
 		t.Fatalf("empty dir: got %s", p)
 	}
-	os.WriteFile(filepath.Join(d, "id_ed25519"), nil, 0o600)
+	_ = os.WriteFile(filepath.Join(d, "id_ed25519"), nil, 0o600)
 	if p := NewKeyPath(d); filepath.Base(p) != "id_ed25519_owrt" {
 		t.Fatalf("got %s", p)
 	}
-	os.WriteFile(filepath.Join(d, "id_ed25519_owrt.pub"), nil, 0o600)
+	_ = os.WriteFile(filepath.Join(d, "id_ed25519_owrt.pub"), nil, 0o600)
 	if p := NewKeyPath(d); filepath.Base(p) != "id_ed25519_owrt2" {
 		t.Fatalf("got %s", p)
 	}

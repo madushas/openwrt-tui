@@ -41,7 +41,7 @@ type Root struct {
 // Close releases the ssh connection.
 func (r *Root) Close() {
 	if r.t != nil {
-		r.t.Close()
+		_ = r.t.Close()
 		r.t = nil
 	}
 	if r.c != nil {

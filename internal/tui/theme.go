@@ -85,15 +85,6 @@ func applyTheme(name string) Theme {
 	return t
 }
 
-func nextTheme(name string) string {
-	for i, t := range themes {
-		if t.Name == name {
-			return themes[(i+1)%len(themes)].Name
-		}
-	}
-	return themes[0].Name
-}
-
 // The chosen theme is remembered in the user's config directory.
 func themeFile() string {
 	d := discover.ConfigDir()

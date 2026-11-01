@@ -40,7 +40,6 @@ type tasksScreen struct {
 	cfgs    []uci.Config
 	form    *form
 	running string
-	err     error
 
 	info     []string
 	qrc      *qr.Code

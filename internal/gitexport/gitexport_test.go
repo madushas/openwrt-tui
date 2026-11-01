@@ -42,7 +42,7 @@ func TestExportCommitsOnlyWhenSomethingChanged(t *testing.T) {
 		t.Fatalf("log %q", log)
 	}
 	delete(files, "network")
-	Export(dir, "root@router.lan", files, "network removed")
+	_, _ = Export(dir, "root@router.lan", files, "network removed")
 	if _, err := os.Stat(filepath.Join(dir, "root_router.lan", "network.uci")); err == nil {
 		t.Fatal("a removed config stayed in the repository")
 	}

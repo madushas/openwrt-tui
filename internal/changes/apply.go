@@ -69,13 +69,13 @@ func (s *Set) Script(p Plan) (string, error) {
 		if err := c.Validate(); err != nil {
 			return "", err
 		}
-		fmt.Fprintf(&b, "%s || { uci -q revert %s; echo 'owrt-tui: staging failed' >&2; exit 4; }\n", c.Command(), list)
+		_, _ = fmt.Fprintf(&b, "%s || { uci -q revert %s; echo 'owrt-tui: staging failed' >&2; exit 4; }\n", c.Command(), list)
 	}
 	if p.Mode == WithRollback {
 		// The watchdog is a separate file started with nohup so it survives the
 		// ssh session dropping when network settings change.
-		fmt.Fprintf(&b, "cat > \"$SNAP.wd.sh\" <<'OWRT_TUI_WD'\n")
-		fmt.Fprintf(&b, "sleep %d\n", p.Timeout)
+		_, _ = fmt.Fprintf(&b, "cat > \"$SNAP.wd.sh\" <<'OWRT_TUI_WD'\n")
+		_, _ = fmt.Fprintf(&b, "sleep %d\n", p.Timeout)
 		b.WriteString("if [ ! -e \"$SNAP.confirm\" ]; then\n")
 		b.WriteString("  cp -a \"$SNAP\"/. /etc/config/ && reload_config\n")
 		b.WriteString("  echo rolled-back > \"$SNAP.rolledback\"\n")
@@ -83,7 +83,7 @@ func (s *Set) Script(p Plan) (string, error) {
 		b.WriteString("OWRT_TUI_WD\n")
 		b.WriteString("nohup sh \"$SNAP.wd.sh\" </dev/null >/dev/null 2>&1 &\n")
 	}
-	fmt.Fprintf(&b, "uci commit %s || exit 5\n", list)
+	_, _ = fmt.Fprintf(&b, "uci commit %s || exit 5\n", list)
 	b.WriteString("reload_config\n")
 	b.WriteString("echo owrt-tui: applied\n")
 	return b.String(), nil

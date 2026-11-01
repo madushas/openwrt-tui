@@ -383,7 +383,7 @@ func (c *changesScreen) View(w, h int) string {
 		return msg
 	}
 	risk, findings := c.e.Staged.Guard()
-	b.WriteString(fmt.Sprintf(" %d staged changes   risk: %s\n", len(items), riskStyle(risk).Render(risk.String())))
+	_, _ = fmt.Fprintf(&b, " %d staged changes   risk: %s\n", len(items), riskStyle(risk).Render(risk.String()))
 	lo, hi := window(len(items), c.cur, h-6-len(findings)-2*len(c.preflight()))
 	for i := lo; i < hi; i++ {
 		line := "  " + describe(items[i])

@@ -151,7 +151,7 @@ func TestReorderCannotMixWithOtherEditsOnTheSameFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var r Set
-	r.Add(Change{Op: OpReorder, Config: "firewall", Section: "@rule[1]", Value: "2"})
+	_ = r.Add(Change{Op: OpReorder, Config: "firewall", Section: "@rule[1]", Value: "2"})
 	if err := r.Add(Change{Op: OpSet, Config: "firewall", Section: "@rule[0]", Option: "enabled", Value: "0"}); err == nil {
 		t.Fatal("edit accepted next to a staged reorder")
 	}

@@ -474,7 +474,7 @@ func (d *secEditor) View(w, h int) string {
 		var hd strings.Builder
 		hd.WriteString("  ")
 		for _, c := range d.spec.Cols {
-			hd.WriteString(fmt.Sprintf("%-*s ", c.W, c.Head))
+			_, _ = fmt.Fprintf(&hd, "%-*s ", c.W, c.Head)
 		}
 		b.WriteString(sDim.Render(clip(hd.String(), w)) + "\n")
 		reserve := 1
@@ -490,7 +490,7 @@ func (d *secEditor) View(w, h int) string {
 			var ln strings.Builder
 			ln.WriteString("  ")
 			for _, c := range d.spec.Cols {
-				ln.WriteString(fmt.Sprintf("%-*s ", c.W, clip(c.Get(s), c.W)))
+				_, _ = fmt.Fprintf(&ln, "%-*s ", c.W, clip(c.Get(s), c.W))
 			}
 			line := ln.String()
 			if d.spec.ToggleOpt != "" && opt(s, d.spec.ToggleOpt) == d.spec.ToggleOff {

@@ -405,7 +405,6 @@ func ruleOverlay(in Input) []Finding {
 
 var (
 	cronSecret = regexp.MustCompile(`(?i)((?:token|key|pass\w*|secret)=)\S+`)
-	cronSched  = regexp.MustCompile(`^\s*(\*|\*/\d+|[\d,\-]+)\s`)
 )
 
 // MaskCron hides credentials inside cron command lines.

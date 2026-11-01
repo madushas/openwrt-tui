@@ -182,25 +182,25 @@ func Format(diffs []Diff, la, lb string) string {
 		return "no differences\n"
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "< only on %s   > only on %s   ~ differs\n", la, lb)
+	_, _ = fmt.Fprintf(&b, "< only on %s   > only on %s   ~ differs\n", la, lb)
 	last := ""
 	for _, d := range diffs {
 		head := d.Config + "." + d.Section
 		if head != last {
-			fmt.Fprintf(&b, "\n%s  (%s)\n", head, d.Type)
+			_, _ = fmt.Fprintf(&b, "\n%s  (%s)\n", head, d.Type)
 			last = head
 		}
 		switch {
 		case d.Option == "" && d.Kind == OnlyA:
-			fmt.Fprintf(&b, "  < whole section only on %s\n", la)
+			_, _ = fmt.Fprintf(&b, "  < whole section only on %s\n", la)
 		case d.Option == "" && d.Kind == OnlyB:
-			fmt.Fprintf(&b, "  > whole section only on %s\n", lb)
+			_, _ = fmt.Fprintf(&b, "  > whole section only on %s\n", lb)
 		case d.Kind == OnlyA:
-			fmt.Fprintf(&b, "  < %s = %s\n", d.Option, d.A)
+			_, _ = fmt.Fprintf(&b, "  < %s = %s\n", d.Option, d.A)
 		case d.Kind == OnlyB:
-			fmt.Fprintf(&b, "  > %s = %s\n", d.Option, d.B)
+			_, _ = fmt.Fprintf(&b, "  > %s = %s\n", d.Option, d.B)
 		default:
-			fmt.Fprintf(&b, "  ~ %s: %s  ->  %s\n", d.Option, d.A, d.B)
+			_, _ = fmt.Fprintf(&b, "  ~ %s: %s  ->  %s\n", d.Option, d.A, d.B)
 		}
 	}
 	return b.String()

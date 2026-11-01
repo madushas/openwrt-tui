@@ -59,8 +59,8 @@ func TestParseFingerprintAndG(t *testing.T) {
 
 func TestPinAppendsExactlyTheShownKey(t *testing.T) {
 	kh := filepath.Join(t.TempDir(), ".ssh", "known_hosts")
-	os.MkdirAll(filepath.Dir(kh), 0o700)
-	os.WriteFile(kh, []byte("old ssh-rsa AAAAold\n"), 0o600)
+	_ = os.MkdirAll(filepath.Dir(kh), 0o700)
+	_ = os.WriteFile(kh, []byte("old ssh-rsa AAAAold\n"), 0o600)
 	hk := HostKey{Line: "192.168.1.1 ssh-ed25519 AAAAed", KnownHosts: kh}
 	if err := hk.Pin(); err != nil {
 		t.Fatal(err)

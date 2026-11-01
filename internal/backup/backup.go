@@ -77,8 +77,8 @@ func Save(root, router string, data []byte, now time.Time) (string, error) {
 		return "", err
 	}
 	if _, err := f.Write(data); err != nil {
-		f.Close()
-		os.Remove(p)
+		_ = f.Close()
+		_ = os.Remove(p)
 		return "", err
 	}
 	return p, f.Close()

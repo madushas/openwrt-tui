@@ -83,9 +83,10 @@ func parseLine(l string) (src string, up, down int64, ok bool) {
 			if err != nil {
 				continue
 			}
-			if nb == 0 {
+			switch nb {
+			case 0:
 				up = n
-			} else if nb == 1 {
+			case 1:
 				down = n
 			}
 			nb++

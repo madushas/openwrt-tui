@@ -43,8 +43,8 @@ func TestFilesAreSeverelyPrivate(t *testing.T) {
 		t.Skip("Unix permission bits are not portable to Windows")
 	}
 	s := open(t)
-	s.Save(Entry{ID: "chg-20260101-000001", Configs: map[string]string{"wireless": "secret"}})
-	s.SaveBaseline(map[string]string{"a": "b"})
+	_ = s.Save(Entry{ID: "chg-20260101-000001", Configs: map[string]string{"wireless": "secret"}})
+	_ = s.SaveBaseline(map[string]string{"a": "b"})
 	if st, _ := os.Stat(s.Dir()); st.Mode().Perm() != 0o700 {
 		t.Fatalf("dir mode %v", st.Mode().Perm())
 	}
@@ -81,9 +81,9 @@ func TestIDsCannotEscapeTheDirectory(t *testing.T) {
 func TestPruneAndDamagedFiles(t *testing.T) {
 	s := open(t)
 	for i := 0; i < 5; i++ {
-		s.Save(Entry{ID: "chg-20260101-00000" + string(rune('1'+i)), Time: time.Now().Add(time.Duration(i) * time.Second)})
+		_ = s.Save(Entry{ID: "chg-20260101-00000" + string(rune('1'+i)), Time: time.Now().Add(time.Duration(i) * time.Second)})
 	}
-	os.WriteFile(filepath.Join(s.Dir(), "chg-20260101-000099.json"), []byte("{not json"), 0o600)
+	_ = os.WriteFile(filepath.Join(s.Dir(), "chg-20260101-000099.json"), []byte("{not json"), 0o600)
 	if err := s.Prune(2); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestBaseline(t *testing.T) {
 	if _, ok := s.LoadBaseline(); ok {
 		t.Fatal("baseline from nowhere")
 	}
-	s.SaveBaseline(map[string]string{"dhcp": "h1"})
+	_ = s.SaveBaseline(map[string]string{"dhcp": "h1"})
 	b, ok := s.LoadBaseline()
 	if !ok || b.Hashes["dhcp"] != "h1" || b.Time.IsZero() {
 		t.Fatalf("%+v %v", b, ok)

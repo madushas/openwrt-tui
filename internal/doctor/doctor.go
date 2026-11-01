@@ -59,11 +59,11 @@ func Script() string {
 	for _, s := range specs {
 		switch s.kind {
 		case "cmd":
-			fmt.Fprintf(&b, "command -v %s >/dev/null 2>&1 && echo 'ok cmd %s' || echo 'no cmd %s'\n", s.name, s.name, s.name)
+			_, _ = fmt.Fprintf(&b, "command -v %s >/dev/null 2>&1 && echo 'ok cmd %s' || echo 'no cmd %s'\n", s.name, s.name, s.name)
 		case "file":
-			fmt.Fprintf(&b, "[ -e %s ] && echo 'ok file %s' || echo 'no file %s'\n", s.name, s.name, s.name)
+			_, _ = fmt.Fprintf(&b, "[ -e %s ] && echo 'ok file %s' || echo 'no file %s'\n", s.name, s.name, s.name)
 		case "ubus":
-			fmt.Fprintf(&b, "ubus list %s >/dev/null 2>&1 && echo 'ok ubus %s' || echo 'no ubus %s'\n", s.name, s.name, s.name)
+			_, _ = fmt.Fprintf(&b, "ubus list %s >/dev/null 2>&1 && echo 'ok ubus %s' || echo 'no ubus %s'\n", s.name, s.name, s.name)
 		}
 	}
 	b.WriteString("echo \"val uid $(id -u)\"\n")
@@ -170,16 +170,16 @@ func (r Report) Text() string {
 	core, feat, opt := r.Problems()
 	for _, it := range r.Items {
 		if it.OK {
-			fmt.Fprintf(&b, "  ok        %s  (%s)\n", it.Name, it.Feature)
+			_, _ = fmt.Fprintf(&b, "  ok        %s  (%s)\n", it.Name, it.Feature)
 		}
 	}
 	for _, lv := range []Level{Core, Feature, Optional} {
 		for _, it := range r.Items {
 			if !it.OK && it.Level == lv {
-				fmt.Fprintf(&b, "  MISSING   %s  [%s] %s: %s\n", it.Name, label[lv], it.Feature, it.Hint)
+				_, _ = fmt.Fprintf(&b, "  MISSING   %s  [%s] %s: %s\n", it.Name, label[lv], it.Feature, it.Hint)
 			}
 		}
 	}
-	fmt.Fprintf(&b, "\n%d required, %d feature and %d optional item(s) missing\n", core, feat, opt)
+	_, _ = fmt.Fprintf(&b, "\n%d required, %d feature and %d optional item(s) missing\n", core, feat, opt)
 	return b.String()
 }

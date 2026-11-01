@@ -140,7 +140,7 @@ type failingTransport struct {
 }
 
 func (f *failingTransport) Run(_ context.Context, _ string, _ io.Reader) (Result, error) {
-	f.calls.Add(1)
+	_ = f.calls.Add(1)
 	return Result{}, f.err
 }
 func (f *failingTransport) Describe() string { return "failing" }

@@ -72,7 +72,7 @@ func TestWizardsAndSubTabsFit(t *testing.T) {
 func TestOverlaysFit(t *testing.T) {
 	a := newApp(t, false)
 	a.env.alertBad, a.env.alertWarn = 3, 4
-	a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "6h", "12h"))
+	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "6h", "12h"))
 	for _, ov := range []string{"?", ":"} {
 		press(t, a, ov)
 		for _, sz := range layoutSizes {

@@ -12,7 +12,7 @@ func TestDetectASCII(t *testing.T) {
 	clear := func() {
 		for _, k := range []string{"OWRT_TUI_ICONS", "LC_ALL", "LC_CTYPE", "LANG", "TERM"} {
 			t.Setenv(k, "")
-			os.Unsetenv(k)
+			_ = os.Unsetenv(k)
 		}
 	}
 	cases := []struct {

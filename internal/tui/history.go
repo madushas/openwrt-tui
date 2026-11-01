@@ -131,13 +131,12 @@ func (e *env) checkDrift() tea.Cmd {
 type gotoMsg struct{ title string }
 
 type histScreen struct {
-	e       *env
-	list    []history.Entry
-	cur     int
-	detail  bool
-	err     error
-	drift   []string
-	loadErr string
+	e      *env
+	list   []history.Entry
+	cur    int
+	detail bool
+	err    error
+	drift  []string
 }
 
 func newHistory(e *env) *histScreen { return &histScreen{e: e} }

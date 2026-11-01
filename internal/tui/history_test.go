@@ -93,7 +93,7 @@ func TestHistoryFilesArePrivate(t *testing.T) {
 	}
 	st := withStore(t)
 	a := writeApp(t)
-	a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
+	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
 	a.env.saveEntry(a.env.snapshot(context.Background()))
 	fs, _ := os.ReadDir(st.Dir())
 	if len(fs) == 0 {
@@ -119,7 +119,7 @@ func TestDriftIsDetectedAndAcceptable(t *testing.T) {
 	}
 	b, _ := st.LoadBaseline()
 	b.Hashes["dhcp"] = "something-else"
-	st.SaveBaseline(b.Hashes)
+	_ = st.SaveBaseline(b.Hashes)
 	a.env.invalidate()
 	pump(t, a, a.env.checkDrift())
 	if len(h.drift) != 1 || h.drift[0] != "dhcp" {
@@ -156,7 +156,7 @@ func TestRestoreStagesTheReverseOfTheChange(t *testing.T) {
 	h := scr(a, "History").(*histScreen)
 	// snapshot says leasetime was 6h, router has the demo value: restore must stage a set back to 6h
 	snap := "package dhcp\n\nconfig dhcp 'lan'\n\toption interface 'lan'\n\toption leasetime '6h'\n"
-	a.env.store().Save(history.Entry{ID: "chg-20260101-000001", Summary: []string{"x"}, Configs: map[string]string{"dhcp": snap}})
+	_ = a.env.store().Save(history.Entry{ID: "chg-20260101-000001", Summary: []string{"x"}, Configs: map[string]string{"dhcp": snap}})
 	pump(t, a, h.restore("chg-20260101-000001"))
 	found := false
 	for _, c := range a.env.Staged.Items() {

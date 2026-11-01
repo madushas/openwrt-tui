@@ -143,9 +143,9 @@ func TestOverlapPoolAndLeaseChecks(t *testing.T) {
 		t.Fatalf("%+v", fs)
 	}
 	var s changes.Set
-	s.Add(changes.Change{Op: changes.OpAddSect, Config: "dhcp", Section: "dup", Type: "host"})
-	s.Add(set("dhcp", "dup", "ip", "192.168.50.212"))
-	s.Add(set("dhcp", "dup", "mac", "64:82:14:47:41:0f"))
+	_ = s.Add(changes.Change{Op: changes.OpAddSect, Config: "dhcp", Section: "dup", Type: "host"})
+	_ = s.Add(set("dhcp", "dup", "ip", "192.168.50.212"))
+	_ = s.Add(set("dhcp", "dup", "mac", "64:82:14:47:41:0f"))
 	b := parse(t)
 	fs := Check(b, model.Overlay(b, &s), Context{})
 	if !has(fs, "lease-dup-ip") || !has(fs, "lease-dup-mac") {
@@ -171,10 +171,10 @@ func TestExistingProblemsAreNotBlamedOnTheChange(t *testing.T) {
 	b := parse(t)
 	// make the router already inconsistent, then change something unrelated
 	var pre changes.Set
-	pre.Add(changes.Change{Op: changes.OpAddList, Config: "firewall", Section: "@zone[1]", Option: "network", Value: "lan"})
+	_ = pre.Add(changes.Change{Op: changes.OpAddList, Config: "firewall", Section: "@zone[1]", Option: "network", Value: "lan"})
 	broken := model.Overlay(b, &pre)
 	var s changes.Set
-	s.Add(set("dhcp", "lan", "start", "101"))
+	_ = s.Add(set("dhcp", "lan", "start", "101"))
 	if fs := Check(broken, model.Overlay(broken, &s), Context{}); len(fs) != 0 {
 		t.Fatalf("pre-existing problem reported: %+v", fs)
 	}

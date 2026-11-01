@@ -18,11 +18,11 @@ func archive(t *testing.T, files ...string) string {
 	zw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(zw)
 	for _, f := range files {
-		tw.WriteHeader(&tar.Header{Name: f, Mode: 0o600, Size: 3})
-		tw.Write([]byte("abc"))
+		_ = tw.WriteHeader(&tar.Header{Name: f, Mode: 0o600, Size: 3})
+		_, _ = tw.Write([]byte("abc"))
 	}
-	tw.Close()
-	zw.Close()
+	_ = tw.Close()
+	_ = zw.Close()
 	return base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 

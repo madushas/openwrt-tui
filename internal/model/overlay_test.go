@@ -47,9 +47,9 @@ func name(c uci.Config, ref string) string {
 func TestOverlayEditsAndLeavesInputAlone(t *testing.T) {
 	in := load(t)
 	var set changes.Set
-	set.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "lan", Option: "start", Value: "50", Old: "100"})
-	set.Add(changes.Change{Op: changes.OpAddList, Config: "dhcp", Section: "lan", Option: "ra_flags", Value: "b"})
-	set.Add(changes.Change{Op: changes.OpDelete, Config: "dhcp", Section: "@host[0]", Option: "ip"})
+	_ = set.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "lan", Option: "start", Value: "50", Old: "100"})
+	_ = set.Add(changes.Change{Op: changes.OpAddList, Config: "dhcp", Section: "lan", Option: "ra_flags", Value: "b"})
+	_ = set.Add(changes.Change{Op: changes.OpDelete, Config: "dhcp", Section: "@host[0]", Option: "ip"})
 	out := Overlay(in, &set)
 	lan, _ := out[0].Section("lan")
 	if o, _ := lan.Option("start"); o.Value() != "50" {
@@ -72,7 +72,7 @@ func TestOverlayEditsAndLeavesInputAlone(t *testing.T) {
 func TestOverlayAnonymousDeletesMatchTheScriptOrder(t *testing.T) {
 	var set changes.Set
 	for _, ref := range []string{"@host[0]", "@host[2]"} {
-		set.Add(changes.Change{Op: changes.OpDelete, Config: "dhcp", Section: ref})
+		_ = set.Add(changes.Change{Op: changes.OpDelete, Config: "dhcp", Section: ref})
 	}
 	out := Overlay(load(t), &set)
 	if n := name(out[0], "@host[0]"); n != "two" {
@@ -85,8 +85,8 @@ func TestOverlayAnonymousDeletesMatchTheScriptOrder(t *testing.T) {
 
 func TestOverlayAddsNamedSection(t *testing.T) {
 	var set changes.Set
-	set.Add(changes.Change{Op: changes.OpAddSect, Config: "dhcp", Section: "lease_x", Type: "host"})
-	set.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "lease_x", Option: "ip", Value: "10.0.0.9"})
+	_ = set.Add(changes.Change{Op: changes.OpAddSect, Config: "dhcp", Section: "lease_x", Type: "host"})
+	_ = set.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "lease_x", Option: "ip", Value: "10.0.0.9"})
 	out := Overlay(load(t), &set)
 	s, ok := out[0].Section("lease_x")
 	if !ok || s.Type != "host" {
@@ -97,7 +97,7 @@ func TestOverlayAddsNamedSection(t *testing.T) {
 	}
 	// a change to a missing section is ignored rather than invented
 	var bad changes.Set
-	bad.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "nope", Option: "a", Value: "b"})
+	_ = bad.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "nope", Option: "a", Value: "b"})
 	if got := Overlay(load(t), &bad); len(got[0].Sections) != 4 {
 		t.Fatal("invented a section")
 	}
@@ -164,7 +164,7 @@ func TestRenderMasksSecretsAndQuotes(t *testing.T) {
 func TestChanged(t *testing.T) {
 	a := Hashes(load(t))
 	var set changes.Set
-	set.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "lan", Option: "start", Value: "9"})
+	_ = set.Add(changes.Change{Op: changes.OpSet, Config: "dhcp", Section: "lan", Option: "start", Value: "9"})
 	b := Hashes(Overlay(load(t), &set))
 	if got := Changed(a, b); len(got) != 1 || got[0] != "dhcp" {
 		t.Fatalf("%v", got)
@@ -199,7 +199,7 @@ func TestOverlayReorderMovesToAbsolutePosition(t *testing.T) {
 	}
 	// an out-of-range position clamps to the end
 	var end changes.Set
-	end.Add(changes.Change{Op: changes.OpReorder, Config: "dhcp", Section: "@host[0]", Value: "9999"})
+	_ = end.Add(changes.Change{Op: changes.OpReorder, Config: "dhcp", Section: "@host[0]", Value: "9999"})
 	o2 := Overlay(in, &end)
 	last := o2[0].Sections[len(o2[0].Sections)-1]
 	if v, _ := last.Option("name"); v.Value() != "one" {

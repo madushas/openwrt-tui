@@ -75,7 +75,7 @@ func saveWGConfig(router, name, conf string) (string, error) {
 		return "", err
 	}
 	if _, err := f.WriteString(conf); err != nil {
-		f.Close()
+		_ = f.Close()
 		return "", err
 	}
 	return p, f.Close()

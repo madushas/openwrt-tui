@@ -30,7 +30,6 @@ type logsScreen struct {
 	feed      chan logs.Entry
 	err       error
 	loaded    bool
-	w, h      int
 }
 
 func newLogs(e *env) *logsScreen {
@@ -51,7 +50,7 @@ type logsMsg struct {
 	err     error
 }
 type logLineMsg struct{ e logs.Entry }
-type logEndMsg struct{ err error }
+type logEndMsg struct{}
 
 func (l *logsScreen) Init() tea.Cmd { return l.fetch() }
 

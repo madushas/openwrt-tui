@@ -118,7 +118,6 @@ type connect struct {
 	pendingS    *session.Session
 	pendingT    transport.Transport
 	saveEntry   discover.HostEntry
-	hosts       []string
 	w, h        int
 	gatewayNote string
 	newKey      string // path of the key being generated
@@ -251,7 +250,7 @@ func (c *connect) try(target string) tea.Cmd {
 			return tryDoneMsg{gen: gen, target: target, err: err}
 		}
 		// Retrying is only safe when nothing can change on the router.
-		var tt transport.Transport = t
+		tt := transport.Transport(t)
 		if !write {
 			tt = transport.Retry{T: t, Attempts: 1}
 		}
@@ -259,7 +258,7 @@ func (c *connect) try(target string) tea.Cmd {
 		defer cancel()
 		s, err := session.Connect(ctx, tt, !write)
 		if err != nil {
-			tt.Close()
+			_ = tt.Close()
 			return tryDoneMsg{gen: gen, target: target, err: err}
 		}
 		return tryDoneMsg{gen: gen, target: target, s: s, t: tt}
@@ -344,7 +343,7 @@ func (c *connect) setKey(k discover.Key) {
 func (c *connect) tryDone(m tryDoneMsg) tea.Cmd {
 	if m.gen != c.gen {
 		if m.t != nil {
-			m.t.Close() // a stale attempt the user already left
+			_ = m.t.Close() // a stale attempt the user already left
 		}
 		return nil
 	}
@@ -414,7 +413,7 @@ func (c *connect) done() tea.Cmd {
 
 func (c *connect) closePending() {
 	if c.pendingT != nil {
-		c.pendingT.Close()
+		_ = c.pendingT.Close()
 		c.pendingT, c.pendingS = nil, nil
 	}
 }

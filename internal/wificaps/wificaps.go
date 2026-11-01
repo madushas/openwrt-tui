@@ -228,7 +228,7 @@ func (b Band) HTModes() []string {
 		}
 	}
 	switch {
-	case b.Name == "2g" || !(b.VHT || b.HE):
+	case b.Name == "2g" || (!b.VHT && !b.HE):
 		out = append(out, "HT20")
 		if b.HT40 {
 			out = append(out, "HT40")
