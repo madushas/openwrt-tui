@@ -81,7 +81,11 @@ func GuestNetwork(g Guest, cfgs []uci.Config) ([]changes.Change, error) {
 	if !has(cfgs, "wireless", g.Radio) {
 		return nil, fmt.Errorf("radio %q does not exist", g.Radio)
 	}
-	for _, ref := range [][2]string{{"network", g.Name}, {"dhcp", g.Name}, {"firewall", g.Name}, {"wireless", g.Name + "_ap"}} {
+	for _, ref := range [][2]string{
+		{"network", g.Name}, {"dhcp", g.Name}, {"firewall", g.Name},
+		{"firewall", g.Name + "_wan"}, {"firewall", g.Name + "_dhcp"}, {"firewall", g.Name + "_dns"},
+		{"wireless", g.Name + "_ap"},
+	} {
 		if has(cfgs, ref[0], ref[1]) {
 			return nil, fmt.Errorf("%s.%s already exists; choose another name", ref[0], ref[1])
 		}

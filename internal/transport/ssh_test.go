@@ -69,6 +69,29 @@ func commandCalls(t *testing.T, state string) int {
 	return n
 }
 
+func TestSSHStreamReportsScannerError(t *testing.T) {
+	dir := t.TempDir()
+	script := "#!/bin/sh\nhead -c 1200000 /dev/zero | tr '\\0' x\necho\n"
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	s, err := NewSSH("root@router", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	start := time.Now()
+	err = s.Stream(ctx, "logread -f", func(string) {})
+	if err == nil {
+		t.Fatal("an overlong output line must be reported instead of silently ending the stream")
+	}
+	if errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+		t.Fatalf("stream hung until the context deadline instead of reporting the scanner error: %v after %v", err, time.Since(start))
+	}
+}
+
 func TestSSHRunPassesCommandAndStdin(t *testing.T) {
 	s, _ := newFakeSSH(t)
 	res, err := s.Run(context.Background(), "echo hi", strings.NewReader("script-body\n"))

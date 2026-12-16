@@ -1,6 +1,70 @@
 package changes
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func TestNewPlanIDsAreUnique(t *testing.T) {
+	seen := map[string]bool{}
+	for i := 0; i < 100; i++ {
+		id := NewPlan(CommitOnly, 0).ID
+		if !idRe.MatchString(id) {
+			t.Fatalf("invalid plan id %q", id)
+		}
+		if seen[id] {
+			t.Fatalf("duplicate plan id %q", id)
+		}
+		seen[id] = true
+	}
+}
+
+func TestScriptDisarmsWatchdogOnCommitFailure(t *testing.T) {
+	var s Set
+	_ = s.Add(Change{Op: OpSet, Config: "network", Section: "lan", Option: "ipaddr", Value: "10.0.0.1"})
+	sc, err := s.Script(Plan{ID: "chg-test-commit-fail", Mode: WithRollback, Timeout: 45})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sc, "uci -q revert network") {
+		t.Fatalf("commit failure must revert staged changes:\n%s", sc)
+	}
+	if !strings.Contains(sc, `touch "$SNAP.confirm"`) {
+		t.Fatalf("commit failure must disarm the watchdog:\n%s", sc)
+	}
+}
+
+func TestConfirmRejectsRolledBackPlan(t *testing.T) {
+	cmd, err := ConfirmCommand("chg-test-confirm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cmd, ".rolledback") || !strings.Contains(cmd, "exit 1") {
+		t.Fatalf("ConfirmCommand must refuse a rolled-back plan: %s", cmd)
+	}
+}
+
+func TestRestoreDisarmsWatchdog(t *testing.T) {
+	cmd, err := RestoreCommand("chg-test-restore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cmd, ".confirm") {
+		t.Fatalf("RestoreCommand must disarm the watchdog: %s", cmd)
+	}
+}
+
+func TestScriptUsesPrivateStateFiles(t *testing.T) {
+	var s Set
+	_ = s.Add(Change{Op: OpSet, Config: "network", Section: "lan", Option: "ipaddr", Value: "10.0.0.1"})
+	sc, err := s.Script(Plan{ID: "chg-test-private", Mode: WithRollback, Timeout: 45})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sc, "umask 077") || !strings.Contains(sc, "chmod 700") {
+		t.Fatalf("snapshots and watchdog files must be private:\n%s", sc)
+	}
+}
 
 func TestAnonymousSectionDeletesRunLastHighestFirst(t *testing.T) {
 	var s Set

@@ -56,7 +56,7 @@ func (l *logsScreen) Init() tea.Cmd { return l.fetch() }
 
 func (l *logsScreen) fetch() tea.Cmd {
 	return l.e.call(func(ctx context.Context) tea.Msg {
-		en, err := logs.Fetch(ctx, l.e.S.T, logBacklog)
+		en, err := l.e.S.Logs(ctx, logBacklog)
 		return logsMsg{en, err}
 	})
 }
@@ -80,7 +80,7 @@ func (l *logsScreen) startFollow() tea.Cmd {
 	l.following = true
 	go func() {
 		defer close(ch)
-		err := logs.Follow(ctx, l.e.S.T, 0, func(e logs.Entry) {
+		err := l.e.S.FollowLogs(ctx, func(e logs.Entry) {
 			select {
 			case ch <- e:
 			case <-ctx.Done():

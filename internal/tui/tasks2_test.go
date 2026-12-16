@@ -190,6 +190,14 @@ func TestQRNeverSilentlyMissing(t *testing.T) {
 	}
 }
 
+func TestFirmwareCheckAvailableReadOnly(t *testing.T) {
+	a := newApp(t, true)
+	ts := startTask(t, a, "firmware")
+	if ts.form == nil {
+		t.Fatalf("read-only mode blocked the read-only firmware check (toast %q)", a.toast.Text)
+	}
+}
+
 func TestSIMAndCronTemplateWizardsOpen(t *testing.T) {
 	withStore(t)
 	a := writeApp(t)

@@ -190,6 +190,15 @@ func TestServerRefusals(t *testing.T) {
 	}
 }
 
+func TestServerRefusesGeneratedSectionCollisions(t *testing.T) {
+	for _, sec := range []string{"wgs_lan", "wgs_wan", "wgs_in"} {
+		raw := base + "\nconfig forwarding '" + sec + "'\n\toption src 'x'\n"
+		if _, _, err := NewServer(Server{Name: "wgs", Port: 51820, Address: "10.8.0.1/24"}, cfgs(t, raw)); err == nil || !strings.Contains(err.Error(), sec) {
+			t.Errorf("%s: collision accepted or not named: %v", sec, err)
+		}
+	}
+}
+
 func TestClient(t *testing.T) {
 	c := cfgs(t, withNet("\nconfig interface 'vpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.2.0.2/32'\n"))
 	_, peerPub, _ := GenKey()

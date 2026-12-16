@@ -56,6 +56,19 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+func TestCronEventsDoNotExposeCommandSecrets(t *testing.T) {
+	ev, ok := Parse(logs.Entry{Proc: "crond", Msg: "USER root pid 1 cmd wget http://example.test/run?token=SUPERSECRET"})
+	if !ok || ev.Kind != Cron {
+		t.Fatalf("cron line not parsed: %+v %v", ev, ok)
+	}
+	if strings.Contains(ev.Detail, "SUPERSECRET") || !strings.Contains(ev.Detail, "token=***") {
+		t.Fatalf("cron secret leaked in event detail: %q", ev.Detail)
+	}
+	if strings.Contains(ev.Label(), "SUPERSECRET") {
+		t.Fatalf("cron secret leaked in event label: %q", ev.Label())
+	}
+}
+
 func TestExtraNamesWin(t *testing.T) {
 	ev := Build(entries(), map[string]string{"aa:bb:cc:00:00:01": "Dad's phone"})
 	for _, e := range ev {

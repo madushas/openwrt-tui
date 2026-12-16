@@ -8,8 +8,6 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/madushakv/owrt-tui/internal/diag"
 )
 
 type diagScreen struct {
@@ -21,6 +19,7 @@ type diagScreen struct {
 	busy   string
 	cancel context.CancelFunc
 	feed   chan string
+	gen    int
 }
 
 func newDiag(e *env) *diagScreen {
@@ -39,12 +38,19 @@ func (d *diagScreen) Keys() string {
 }
 
 type diagDoneMsg struct {
+	gen   int
 	title string
 	text  string
 	err   error
 }
-type traceLineMsg string
-type traceEndMsg struct{ err error }
+type traceLineMsg struct {
+	gen  int
+	line string
+}
+type traceEndMsg struct {
+	gen int
+	err error
+}
 
 func (d *diagScreen) set(lines ...string) {
 	d.out = lines
@@ -55,23 +61,28 @@ func (d *diagScreen) set(lines ...string) {
 func (d *diagScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 	switch m := msg.(type) {
 	case diagDoneMsg:
-		d.busy = ""
+		if m.gen != d.gen {
+			return d, nil
+		}
+		d.busy, d.cancel = "", nil
 		if m.err != nil {
 			d.set(sBad.Render("error: " + m.err.Error()))
 		} else {
 			d.set(m.title, "", m.text)
 		}
 	case traceLineMsg:
-		if d.busy == "" {
+		if m.gen != d.gen || d.busy == "" {
 			return d, nil
 		}
-		d.out = append(d.out, string(m))
+		d.out = append(d.out, m.line)
 		d.vp.SetContent(strings.Join(d.out, "\n"))
 		d.vp.GotoBottom()
-		return d, d.wait(d.feed)
+		return d, d.wait(d.feed, m.gen)
 	case traceEndMsg:
-		d.busy = ""
-		d.feed = nil
+		if m.gen != d.gen {
+			return d, nil
+		}
+		d.busy, d.feed, d.cancel = "", nil, nil
 		if m.err != nil {
 			d.out = append(d.out, sBad.Render("error: "+m.err.Error()))
 			d.vp.SetContent(strings.Join(d.out, "\n"))
@@ -82,13 +93,31 @@ func (d *diagScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 	return d, nil
 }
 
-func (d *diagScreen) wait(ch chan string) tea.Cmd {
+func (d *diagScreen) wait(ch chan string, gen int) tea.Cmd {
 	return func() tea.Msg {
 		l, ok := <-ch
 		if !ok {
-			return traceEndMsg{}
+			return traceEndMsg{gen: gen}
 		}
-		return traceLineMsg(l)
+		return traceLineMsg{gen: gen, line: l}
+	}
+}
+
+// run starts a cancellable operation and tags its result with the current
+// generation, so a cancelled command cannot overwrite a later one.
+func (d *diagScreen) run(op string, f func(context.Context) diagDoneMsg) tea.Cmd {
+	d.gen++
+	gen := d.gen
+	ctx, cancel := context.WithCancel(d.e.ctx)
+	d.cancel = cancel
+	d.busy = op
+	return func() tea.Msg {
+		defer cancel()
+		cctx, stop := context.WithTimeout(ctx, d.e.Timeout)
+		defer stop()
+		m := f(cctx)
+		m.gen = gen
+		return m
 	}
 }
 
@@ -114,7 +143,9 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 			d.cancel()
 			d.cancel = nil
 		}
+		d.gen++
 		d.busy = ""
+		d.feed = nil
 	case "g", "home":
 		d.vp.GotoTop()
 	case "G", "end":
@@ -123,10 +154,9 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		if d.busy != "" {
 			return d, toast("busy: press c to cancel")
 		}
-		d.busy = "ping"
 		d.set("pinging " + host + " ...")
-		return d, d.e.call(func(ctx context.Context) tea.Msg {
-			r, err := diag.Ping(ctx, d.e.S.T, host, 4)
+		return d, d.run("ping", func(ctx context.Context) diagDoneMsg {
+			r, err := d.e.S.Ping(ctx, host, 4)
 			if err != nil {
 				return diagDoneMsg{err: err}
 			}
@@ -140,9 +170,8 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		if d.busy != "" {
 			return d, toast("busy: press c to cancel")
 		}
-		d.busy = "doctor"
 		d.set("checking what this router has ...")
-		return d, d.e.call(func(ctx context.Context) tea.Msg {
+		return d, d.run("doctor", func(ctx context.Context) diagDoneMsg {
 			r, err := d.e.S.Doctor(ctx)
 			return diagDoneMsg{title: "Router check: what each feature needs", text: r.Text(), err: err}
 		})
@@ -150,10 +179,9 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		if d.busy != "" {
 			return d, toast("busy: press c to cancel")
 		}
-		d.busy = "lookup"
 		d.set("resolving " + host + " ...")
-		return d, d.e.call(func(ctx context.Context) tea.Msg {
-			out, err := diag.Nslookup(ctx, d.e.S.T, host, "")
+		return d, d.run("lookup", func(ctx context.Context) diagDoneMsg {
+			out, err := d.e.S.Nslookup(ctx, host, "")
 			return diagDoneMsg{title: "nslookup " + host, text: out, err: err}
 		})
 	case "t":
@@ -162,13 +190,15 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		}
 		d.busy = "trace"
 		d.set("traceroute to " + host)
+		d.gen++
+		gen := d.gen
 		ctx, cancel := context.WithCancel(d.e.ctx)
 		d.cancel = cancel
 		ch := make(chan string, 32)
 		d.feed = ch
 		go func() {
 			defer close(ch)
-			if err := diag.Traceroute(ctx, d.e.S.T, host, func(l string) {
+			if err := d.e.S.Traceroute(ctx, host, func(l string) {
 				select {
 				case ch <- l:
 				case <-ctx.Done():
@@ -180,7 +210,7 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 				}
 			}
 		}()
-		return d, d.wait(ch)
+		return d, d.wait(ch, gen)
 	default:
 		var cmd tea.Cmd
 		d.vp, cmd = d.vp.Update(m)

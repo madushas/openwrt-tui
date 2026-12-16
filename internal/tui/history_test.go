@@ -87,6 +87,17 @@ func TestApplyIsRecordedAndRestoreStagesTheUndo(t *testing.T) {
 	}
 }
 
+func TestSnapshotIDsAreUnique(t *testing.T) {
+	withStore(t)
+	a := writeApp(t)
+	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
+	one := a.env.snapshot(context.Background())
+	two := a.env.snapshot(context.Background())
+	if one == nil || two == nil || one.ID == two.ID {
+		t.Fatalf("snapshots in the same second shared an id: %+v %+v", one, two)
+	}
+}
+
 func TestHistoryFilesArePrivate(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix permission bits are not portable to Windows")

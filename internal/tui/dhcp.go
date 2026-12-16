@@ -327,7 +327,12 @@ func (d *dhcpScreen) stage(f *form) tea.Cmd {
 	var list []changes.Change
 	sec := d.edit.sec.Ref()
 	if d.add {
-		sec = "lease_" + strings.ReplaceAll(strings.ToLower(f.fields[1].Value), ":", "")
+		macs := strings.Fields(strings.ToLower(f.fields[1].Value))
+		if len(macs) > 0 {
+			sec = "lease_" + strings.ReplaceAll(macs[0], ":", "")
+		} else {
+			sec = "lease_new"
+		}
 		list = append(list, changes.Change{Op: changes.OpAddSect, Config: "dhcp", Section: sec, Type: "host"})
 		for _, fl := range f.fields {
 			fl.Value = func(s string) string {

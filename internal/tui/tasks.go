@@ -106,10 +106,10 @@ func (t *tasksScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 		case "G", "end":
 			t.cur = len(taskList) - 1
 		case "enter":
-			if t.e.S.ReadOnly {
+			key := taskList[t.cur].key
+			if t.e.S.ReadOnly && key != "backup" && key != "firmware" {
 				return t, toast("read-only mode: start with -write to use tasks")
 			}
-			key := taskList[t.cur].key
 			switch key {
 			case "backup", "upgrade":
 				return t, t.runAction(key)

@@ -88,6 +88,9 @@ func (s *Store) Save(e Entry) error {
 	if e.Time.IsZero() {
 		e.Time = time.Now().UTC()
 	}
+	if _, err := os.Stat(filepath.Join(s.dir, e.ID+".json")); err == nil {
+		return fmt.Errorf("history entry %q already exists", e.ID)
+	}
 	if err := s.write(e.ID+".json", e); err != nil {
 		return err
 	}

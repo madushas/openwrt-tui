@@ -179,8 +179,13 @@ func NewServer(s Server, cfgs []uci.Config) ([]changes.Change, string, error) {
 	if u, bad := overlaps(p.Masked(), usedPrefixes(cfgs)); bad {
 		return nil, "", fmt.Errorf("%s overlaps %s which is already in use", p.Masked(), u)
 	}
-	if has(cfgs, "network", s.Name) || has(cfgs, "firewall", s.Name) {
-		return nil, "", fmt.Errorf("%s already exists; choose another name", s.Name)
+	for _, ref := range [][2]string{
+		{"network", s.Name}, {"firewall", s.Name},
+		{"firewall", s.Name + "_lan"}, {"firewall", s.Name + "_wan"}, {"firewall", s.Name + "_in"},
+	} {
+		if has(cfgs, ref[0], ref[1]) {
+			return nil, "", fmt.Errorf("%s.%s already exists; choose another name", ref[0], ref[1])
+		}
 	}
 	if fw, ok := find(cfgs, "firewall"); ok {
 		for _, sec := range fw.Sections {
@@ -388,8 +393,13 @@ func NewClient(c Client, cfgs []uci.Config) ([]changes.Change, string, []string,
 	if !ifaceName.MatchString(c.Name) {
 		return nil, "", nil, fmt.Errorf("name: lowercase letters, digits and '_', starting with a letter, at most 15")
 	}
-	if has(cfgs, "network", c.Name) || has(cfgs, "firewall", c.Name) {
-		return nil, "", nil, fmt.Errorf("%s already exists; choose another name", c.Name)
+	for _, ref := range [][2]string{
+		{"network", c.Name}, {"network", "peer_" + c.Name},
+		{"firewall", c.Name}, {"firewall", c.Name + "_lan"},
+	} {
+		if has(cfgs, ref[0], ref[1]) {
+			return nil, "", nil, fmt.Errorf("%s.%s already exists; choose another name", ref[0], ref[1])
+		}
 	}
 	pf, err := netip.ParsePrefix(c.Address)
 	if err != nil || !pf.Addr().Is4() {

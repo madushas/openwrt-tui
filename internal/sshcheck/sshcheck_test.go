@@ -57,6 +57,34 @@ func TestParseFingerprintAndG(t *testing.T) {
 	}
 }
 
+func TestScanRejectsDisabledKnownHosts(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell test doubles are not executable on Windows")
+	}
+	fakeTools(t)
+	t.Setenv("KH", "none")
+	if _, err := Scan(context.Background(), "root@gw", nil); err == nil || !strings.Contains(err.Error(), "known_hosts") {
+		t.Fatalf("UserKnownHostsFile none must be explained, not written to a file named none: %v", err)
+	}
+}
+
+func TestPinRejectsNoKnownHostsFile(t *testing.T) {
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(old) })
+	if err := (HostKey{Line: "host ssh-ed25519 AAAA", KnownHosts: "none"}).Pin(); err == nil {
+		t.Fatal("Pin accepted a disabled known_hosts target")
+	}
+	if _, err := os.Stat("none"); !os.IsNotExist(err) {
+		t.Fatalf("Pin created a file named none: %v", err)
+	}
+}
+
 func TestPinAppendsExactlyTheShownKey(t *testing.T) {
 	kh := filepath.Join(t.TempDir(), ".ssh", "known_hosts")
 	_ = os.MkdirAll(filepath.Dir(kh), 0o700)

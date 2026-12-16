@@ -1,6 +1,8 @@
 package changes
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"sort"
@@ -34,12 +36,24 @@ type Plan struct {
 	Timeout int // seconds before rollback, WithRollback only
 }
 
-// NewPlan creates a plan with a time-based id.
+// NewPlanID returns a unique id for a plan and its history entry.
+func NewPlanID() string {
+	suffix := ""
+	var b [4]byte
+	if _, err := rand.Read(b[:]); err == nil {
+		suffix = hex.EncodeToString(b[:])
+	} else {
+		suffix = strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return "chg-" + time.Now().UTC().Format("20060102-150405") + "-" + suffix
+}
+
+// NewPlan creates a plan with a unique time-based id.
 func NewPlan(mode Mode, timeout int) Plan {
 	if timeout <= 0 {
 		timeout = 60
 	}
-	return Plan{ID: "chg-" + time.Now().UTC().Format("20060102-150405"), Mode: mode, Timeout: timeout}
+	return Plan{ID: NewPlanID(), Mode: mode, Timeout: timeout}
 }
 
 // Script builds the shell script that applies the set. It is meant to be fed to
@@ -61,9 +75,11 @@ func (s *Set) Script(p Plan) (string, error) {
 	d := StateDir + "/" + p.ID
 
 	var b strings.Builder
+	b.WriteString("umask 077\n")
 	b.WriteString("D=" + shq.Quote(StateDir) + "\n")
 	b.WriteString("SNAP=" + shq.Quote(d) + "\n")
 	b.WriteString("mkdir -p \"$SNAP\" || exit 3\n")
+	b.WriteString("chmod 700 \"$SNAP\" || exit 3\n")
 	b.WriteString("cp -a /etc/config/. \"$SNAP\"/ || exit 3\n")
 	for _, c := range s.ordered() {
 		if err := c.Validate(); err != nil {
@@ -83,7 +99,13 @@ func (s *Set) Script(p Plan) (string, error) {
 		b.WriteString("OWRT_TUI_WD\n")
 		b.WriteString("nohup sh \"$SNAP.wd.sh\" </dev/null >/dev/null 2>&1 &\n")
 	}
-	_, _ = fmt.Fprintf(&b, "uci commit %s || exit 5\n", list)
+	_, _ = fmt.Fprintf(&b, "if ! uci commit %s; then\n", list)
+	_, _ = fmt.Fprintf(&b, "  uci -q revert %s\n", list)
+	if p.Mode == WithRollback {
+		b.WriteString("  touch \"$SNAP.confirm\"\n")
+	}
+	b.WriteString("  exit 5\n")
+	b.WriteString("fi\n")
 	b.WriteString("reload_config\n")
 	b.WriteString("echo owrt-tui: applied\n")
 	return b.String(), nil
@@ -135,7 +157,8 @@ func ConfirmCommand(id string) (string, error) {
 	if !idRe.MatchString(id) {
 		return "", fmt.Errorf("invalid plan id")
 	}
-	return "touch " + shq.Quote(StateDir+"/"+id+".confirm") + " && echo confirmed", nil
+	base := shq.Quote(StateDir + "/" + id)
+	return fmt.Sprintf("if [ -e %[1]s.rolledback ]; then echo rolledback >&2; exit 1; fi; touch %[1]s.confirm && echo confirmed", base), nil
 }
 
 // StatusCommand reports "confirmed", "rolledback" or "pending" for a plan.
@@ -149,10 +172,12 @@ func StatusCommand(id string) (string, error) {
 }
 
 // RestoreCommand copies a snapshot back and reloads (manual undo after apply).
+// It also writes the confirm marker so a still-running watchdog cannot restore
+// the snapshot again later.
 func RestoreCommand(id string) (string, error) {
 	if !idRe.MatchString(id) {
 		return "", fmt.Errorf("invalid plan id")
 	}
 	d := shq.Quote(StateDir + "/" + id)
-	return fmt.Sprintf("[ -d %s ] && cp -a %s/. /etc/config/ && reload_config && echo restored", d, d), nil
+	return fmt.Sprintf("[ -d %[1]s ] && cp -a %[1]s/. /etc/config/ && touch %[1]s.confirm && reload_config && echo restored", d), nil
 }

@@ -215,7 +215,7 @@ func routeChecks(after []uci.Config) []Finding {
 			}
 		}
 		if isDefault(target) {
-			out = append(out, Finding{Warn, "route-default", "a static default route changes where all internet traffic goes; if the gateway is wrong the router loses the internet", true})
+			out = append(out, Finding{Warn, "route-default", fmt.Sprintf("route %s to %s via %s changes where all internet traffic goes; if the gateway is wrong the router loses the internet", s.Ref(), target, orNone(gw)), true})
 		}
 	}
 	return out

@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/madushakv/owrt-tui/internal/changes"
 	"github.com/madushakv/owrt-tui/internal/discover"
 	"github.com/madushakv/owrt-tui/internal/gitexport"
 	"github.com/madushakv/owrt-tui/internal/history"
@@ -47,7 +48,7 @@ func (e *env) snapshot(ctx context.Context) *history.Entry {
 		return nil
 	}
 	ent := &history.Entry{
-		ID:      "chg-" + time.Now().UTC().Format("20060102-150405"),
+		ID:      changes.NewPlanID(),
 		Time:    time.Now().UTC(),
 		Configs: map[string]string{},
 	}

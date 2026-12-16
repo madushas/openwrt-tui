@@ -180,6 +180,29 @@ func TestExistingProblemsAreNotBlamedOnTheChange(t *testing.T) {
 	}
 }
 
+func TestNewDefaultRouteIsReportedEvenWhenOneAlreadyExists(t *testing.T) {
+	raw := strings.Replace(base, "package dhcp", `
+config route 'olddef'
+	option interface 'lan'
+	option target '0.0.0.0/0'
+	option gateway '192.168.50.254'
+
+package dhcp`, 1)
+	b, err := uci.ParseExport(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s changes.Set
+	_ = s.Add(changes.Change{Op: changes.OpAddSect, Config: "network", Section: "newdef", Type: "route"})
+	_ = s.Add(set("network", "newdef", "interface", "lan"))
+	_ = s.Add(set("network", "newdef", "target", "0.0.0.0/0"))
+	_ = s.Add(set("network", "newdef", "gateway", "192.168.50.253"))
+	fs := Check(b, model.Overlay(b, &s), Context{Host: "192.168.50.1"})
+	if !has(fs, "route-default") || !NeedsRollback(fs) {
+		t.Fatalf("adding a second default route must still force rollback: %+v", fs)
+	}
+}
+
 func TestMessagesStayShortAndPlain(t *testing.T) {
 	for _, f := range check(t, "192.168.50.1", set("network", "lan", "ipaddr", "192.168.20.1")) {
 		if strings.Contains(f.Msg, "\n") || len(f.Msg) > 200 {

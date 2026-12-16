@@ -124,6 +124,13 @@ func NewInterface(p Interface, cfgs []uci.Config) ([]changes.Change, error) {
 	if _, exists := nw.Section(p.Name); exists {
 		return nil, fmt.Errorf("an interface or section named %q already exists", p.Name)
 	}
+	if p.DHCP {
+		if d, ok := find(cfgs, "dhcp"); ok {
+			if _, exists := d.Section(p.Name); exists {
+				return nil, fmt.Errorf("a DHCP pool named %q already exists", p.Name)
+			}
+		}
+	}
 	valid := false
 	for _, x := range Protos {
 		if x == p.Proto {

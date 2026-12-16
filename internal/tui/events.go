@@ -10,7 +10,6 @@ import (
 
 	"github.com/madushakv/owrt-tui/internal/clients"
 	"github.com/madushakv/owrt-tui/internal/events"
-	"github.com/madushakv/owrt-tui/internal/logs"
 )
 
 const eventBacklog = 2000
@@ -48,7 +47,7 @@ func (s *eventsScreen) Init() tea.Cmd { return s.load() }
 
 func (s *eventsScreen) load() tea.Cmd {
 	return s.e.call(func(ctx context.Context) tea.Msg {
-		en, err := logs.Fetch(ctx, s.e.S.T, eventBacklog)
+		en, err := s.e.S.Logs(ctx, eventBacklog)
 		if err != nil {
 			return eventsMsg{err: err}
 		}

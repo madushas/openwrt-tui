@@ -16,8 +16,10 @@ import (
 	"github.com/madushakv/owrt-tui/internal/changes"
 	"github.com/madushakv/owrt-tui/internal/clients"
 	"github.com/madushakv/owrt-tui/internal/device"
+	"github.com/madushakv/owrt-tui/internal/diag"
 	"github.com/madushakv/owrt-tui/internal/doctor"
 	"github.com/madushakv/owrt-tui/internal/health"
+	"github.com/madushakv/owrt-tui/internal/logs"
 	"github.com/madushakv/owrt-tui/internal/metrics"
 	"github.com/madushakv/owrt-tui/internal/pkgmgr"
 	"github.com/madushakv/owrt-tui/internal/postcheck"
@@ -204,6 +206,31 @@ func (s *Session) HealthFacts(ctx context.Context) (health.Facts, error) {
 	return f, nil
 }
 
+// Logs returns the last n log entries from the router.
+func (s *Session) Logs(ctx context.Context, n int) ([]logs.Entry, error) {
+	return logs.Fetch(ctx, s.T, n)
+}
+
+// FollowLogs streams new log entries until ctx is cancelled.
+func (s *Session) FollowLogs(ctx context.Context, onEntry func(logs.Entry)) error {
+	return logs.Follow(ctx, s.T, 0, onEntry)
+}
+
+// Ping runs a ping on the router.
+func (s *Session) Ping(ctx context.Context, host string, count int) (diag.PingResult, error) {
+	return diag.Ping(ctx, s.T, host, count)
+}
+
+// Nslookup resolves a name on the router.
+func (s *Session) Nslookup(ctx context.Context, name, server string) (string, error) {
+	return diag.Nslookup(ctx, s.T, name, server)
+}
+
+// Traceroute streams hops from the router as they are discovered.
+func (s *Session) Traceroute(ctx context.Context, host string, onLine func(string)) error {
+	return diag.Traceroute(ctx, s.T, host, onLine)
+}
+
 // Doctor checks what the router has for each feature. It only reads.
 func (s *Session) Doctor(ctx context.Context) (doctor.Report, error) {
 	res, err := transport.RunScript(ctx, s.T, doctor.Script())
@@ -284,7 +311,7 @@ func (s *Session) SetCrontab(ctx context.Context, text string) error {
 	if len(text) > 64<<10 || strings.ContainsRune(text, 0) {
 		return fmt.Errorf("crontab is too large or contains NUL bytes")
 	}
-	cmd := `mkdir -p /tmp/owrt-tui && crontab -l > /tmp/owrt-tui/crontab.$(date +%s) 2>/dev/null; crontab - && { [ ! -x /etc/init.d/cron ] || { /etc/init.d/cron enable; /etc/init.d/cron restart; }; }`
+	cmd := `umask 077; mkdir -m 700 -p /tmp/owrt-tui; chmod 700 /tmp/owrt-tui; crontab -l > /tmp/owrt-tui/crontab.$(date +%s).$$ 2>/dev/null; crontab - && { [ ! -x /etc/init.d/cron ] || { /etc/init.d/cron enable; /etc/init.d/cron restart; }; }`
 	res, err := s.T.Run(ctx, cmd, strings.NewReader(text))
 	if err != nil {
 		return err
@@ -306,7 +333,7 @@ func (s *Session) SetCrontab(ctx context.Context, text string) error {
 // It only reads, but the archive holds secrets: the caller must store it
 // privately.
 func (s *Session) ConfigBackup(ctx context.Context) ([]byte, error) {
-	res, err := s.T.Run(ctx, `f=/tmp/owrt-tui-backup.$$.tar.gz; sysupgrade -b "$f" >/dev/null 2>&1 && base64 "$f"; rc=$?; rm -f "$f"; exit $rc`, nil)
+	res, err := s.T.Run(ctx, `umask 077; f=/tmp/owrt-tui-backup.$$.tar.gz; sysupgrade -b "$f" >/dev/null 2>&1 && base64 "$f"; rc=$?; rm -f "$f"; exit $rc`, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -338,11 +365,11 @@ func (s *Session) FirmwareTest(ctx context.Context, path string) (string, error)
 // PkgUpgradeAll upgrades every package. Only apk can do that in one safe,
 // all-or-nothing transaction; opkg users upgrade packages one at a time.
 func (s *Session) PkgUpgradeAll(ctx context.Context) (string, error) {
-	r, err := s.runner()
-	if err != nil {
+	if err := s.requireWrite(); err != nil {
 		return "", err
 	}
-	if err := s.requireWrite(); err != nil {
+	r, err := s.runner()
+	if err != nil {
 		return "", err
 	}
 	if r.B.Name() != "apk" {
@@ -405,11 +432,11 @@ func (s *Session) PkgManager() string { return s.Info.PkgMgr }
 
 // PkgUpdate refreshes package indexes.
 func (s *Session) PkgUpdate(ctx context.Context) (string, error) {
-	r, err := s.runner()
-	if err != nil {
+	if err := s.requireWrite(); err != nil {
 		return "", err
 	}
-	if err := s.requireWrite(); err != nil {
+	r, err := s.runner()
+	if err != nil {
 		return "", err
 	}
 	return r.Exec(ctx, r.B.CmdUpdate())

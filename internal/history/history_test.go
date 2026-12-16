@@ -17,6 +17,20 @@ func open(t *testing.T) *Store {
 	return s
 }
 
+func TestSaveRefusesDuplicateID(t *testing.T) {
+	s := open(t)
+	e := Entry{ID: "chg-20260101-000001", Summary: []string{"one"}}
+	if err := s.Save(e); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(e); err == nil {
+		t.Fatal("saving the same history id twice must not overwrite the first entry")
+	}
+	if got, err := s.Load(e.ID); err != nil || len(got.Summary) != 1 {
+		t.Fatalf("first entry changed: %+v %v", got, err)
+	}
+}
+
 func TestSaveLoadListNewestFirst(t *testing.T) {
 	s := open(t)
 	base := time.Now().UTC()

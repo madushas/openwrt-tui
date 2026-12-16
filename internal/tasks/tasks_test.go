@@ -112,6 +112,15 @@ func TestGuestNetworkRefusals(t *testing.T) {
 	}
 }
 
+func TestGuestNetworkRefusesGeneratedSectionCollisions(t *testing.T) {
+	for _, sec := range []string{"guest_wan", "guest_dhcp", "guest_dns"} {
+		raw := base + "\nconfig forwarding '" + sec + "'\n\toption src 'x'\n"
+		if _, err := GuestNetwork(goodGuest(), cfgs(t, raw)); err == nil || !strings.Contains(err.Error(), sec) {
+			t.Errorf("%s: collision accepted or not named: %v", sec, err)
+		}
+	}
+}
+
 func TestPortForward(t *testing.T) {
 	c := cfgs(t, base)
 	ch, warn, err := PortForward(Forward{Name: "web-nas", Proto: "tcp", ExtPort: "8443", IP: "192.168.1.5"}, c)

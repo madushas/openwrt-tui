@@ -128,6 +128,17 @@ func TestNewInterfaceRefusals(t *testing.T) {
 	}
 }
 
+func TestNewInterfaceRefusesDHCPPoolCollision(t *testing.T) {
+	raw := strings.Replace(base, "package firewall", "config dhcp 'cam'\n\toption interface 'old'\n\npackage firewall", 1)
+	c, err := uci.ParseExport(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewInterface(Interface{Name: "cam", Proto: "static", Address: "192.168.50.1/24", DHCP: true}, c); err == nil || !strings.Contains(err.Error(), "cam") {
+		t.Fatalf("DHCP section collision accepted: %v", err)
+	}
+}
+
 func TestDeleteInterfaceCleansUpReferences(t *testing.T) {
 	ch, warn, err := DeleteInterface("iot", cfgs(t))
 	if err != nil {

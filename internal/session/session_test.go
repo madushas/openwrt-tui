@@ -219,6 +219,33 @@ func TestRebootIsDetached(t *testing.T) {
 	}
 }
 
+func TestRemoteTempFilesUsePrivatePermissions(t *testing.T) {
+	f := newFake()
+	s := connect(t, f, false)
+	_ = s.SetCrontab(context.Background(), "0 4 * * * true\n")
+	_, _ = s.ConfigBackup(context.Background())
+	crontabCalls := f.CallsMatching("crontab -")
+	if len(crontabCalls) == 0 || !strings.Contains(crontabCalls[0], "umask 077") || !strings.Contains(crontabCalls[0], "mkdir -m 700") || !strings.Contains(crontabCalls[0], "crontab.$(date +%s).$$") {
+		t.Fatalf("crontab backup is not private: %v", crontabCalls)
+	}
+	backupCalls := f.CallsMatching("sysupgrade -b")
+	if len(backupCalls) == 0 || !strings.Contains(backupCalls[0], "umask 077") {
+		t.Fatalf("backup temp file is not private: %v", backupCalls)
+	}
+}
+
+func TestReadOnlyWinsWhenNoPackageManagerExists(t *testing.T) {
+	noPkg := strings.Replace(probeOut, "apk\n", "", 1)
+	f := (&transport.Fake{}).On("ubus call system board", noPkg)
+	s := connect(t, f, true)
+	if _, err := s.PkgUpdate(context.Background()); !errors.Is(err, ErrReadOnly) {
+		t.Fatalf("PkgUpdate: %v", err)
+	}
+	if _, err := s.PkgUpgradeAll(context.Background()); !errors.Is(err, ErrReadOnly) {
+		t.Fatalf("PkgUpgradeAll: %v", err)
+	}
+}
+
 func TestNoPackageManager(t *testing.T) {
 	noPkg := strings.Replace(probeOut, "apk\n", "", 1)
 	f := (&transport.Fake{}).On("ubus call system board", noPkg)

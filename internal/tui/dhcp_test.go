@@ -126,6 +126,28 @@ func TestStaticLeaseRejectsBadAndDuplicateInput(t *testing.T) {
 	}
 }
 
+func TestNewStaticLeaseWithMultipleMACsStages(t *testing.T) {
+	a := newApp(t, false)
+	openTab(t, a, "DHCP")
+	press(t, a, "n")
+	d := dhcpOf(t, a)
+	f := d.form
+	f.fields[0].Value = "media"
+	f.fields[1].Value = "aa:bb:cc:00:00:77 11:22:33:44:55:66"
+	f.fields[2].Value = "192.168.1.77"
+	press(t, a, "s")
+	if a.env.Staged.Len() == 0 {
+		t.Fatalf("valid multi-MAC reservation was rejected: %q", a.toast.Text)
+	}
+	items := a.env.Staged.Items()
+	if items[0].Op != changes.OpAddSect || strings.ContainsAny(items[0].Section, " :") {
+		t.Fatalf("bad section name: %+v", items[0])
+	}
+	if _, err := a.env.Staged.Script(changes.NewPlan(changes.CommitOnly, 0)); err != nil {
+		t.Fatalf("script could not be built: %v", err)
+	}
+}
+
 func TestEditPoolStagesOnlyChangedOptions(t *testing.T) {
 	a := newApp(t, false)
 	openTab(t, a, "DHCP")

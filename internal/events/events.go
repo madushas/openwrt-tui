@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/madushakv/owrt-tui/internal/health"
 	"github.com/madushakv/owrt-tui/internal/logs"
 )
 
@@ -167,7 +168,7 @@ func Parse(e logs.Entry) (Event, bool) {
 		}
 	case e.Proc == "crond":
 		if g := reCron.FindStringSubmatch(m); g != nil {
-			ev.Kind, ev.Group, ev.Subject, ev.Detail = Cron, GSystem, g[1], g[2]
+			ev.Kind, ev.Group, ev.Subject, ev.Detail = Cron, GSystem, g[1], health.MaskCron(g[2])
 			return ev, true
 		}
 	case e.Proc == "syslogd" && strings.HasPrefix(m, "started"):
