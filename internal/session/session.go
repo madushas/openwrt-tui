@@ -260,6 +260,17 @@ func (s *Session) WGStatus(ctx context.Context) ([]wg.InterfaceStatus, error) {
 	return wg.ParseDump(res.Stdout), nil
 }
 
+// InterfaceUp brings an interface back up/reloads it (e.g. reconnect a modem).
+func (s *Session) InterfaceUp(ctx context.Context, name string) error {
+	if err := s.requireWrite(); err != nil {
+		return err
+	}
+	if !shq.Unit(name) {
+		return fmt.Errorf("invalid interface name %q", name)
+	}
+	return s.runOK(ctx, "ifup "+name+" 2>&1")
+}
+
 // Doctor checks what the router has for each feature. It only reads.
 func (s *Session) Doctor(ctx context.Context) (doctor.Report, error) {
 	res, err := transport.RunScript(ctx, s.T, doctor.Script())

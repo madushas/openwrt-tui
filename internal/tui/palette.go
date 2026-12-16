@@ -208,6 +208,17 @@ func (c *changesScreen) Commands() []paletteItem {
 	}
 }
 
+func (v *vpnScreen) Commands() []paletteItem {
+	return []paletteItem{item(v, "VPN: reload status", "r", "r")}
+}
+
+func (c *cellularScreen) Commands() []paletteItem {
+	return []paletteItem{
+		item(c, "Cellular: reload status", "r", "r"),
+		item(c, "Cellular: reconnect selected interface", "R", "R"),
+	}
+}
+
 func (d *diagScreen) Commands() []paletteItem {
 	return []paletteItem{
 		item(d, "Diagnostics: full network check", "a", "a"),

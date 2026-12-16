@@ -68,6 +68,8 @@ var icons = map[string]string{
 	"Packages":    "⊞",
 	"Diagnostics": "◎",
 	"VPN":         "⇄",
+	"Cellular":    "◉",
+	"Add-ons":     "⊕",
 }
 
 // asciiIcons are the plain-ASCII sidebar icons used in ASCII mode.
@@ -75,6 +77,7 @@ var asciiIcons = map[string]string{
 	"Dashboard": "#", "Network": "+", "Wi-Fi": "~", "DHCP": ">", "Clients": "@",
 	"Config": "%", "Changes": "=", "History": "<", "Health": "*", "Tasks": "}",
 	"Cron": "o", "Services": "$", "Events": "!", "Logs": "|", "Packages": "&", "Diagnostics": "?", "VPN": "V",
+	"Cellular": "C", "Add-ons": "A",
 }
 
 func iconFor(title string) string {
@@ -122,6 +125,8 @@ func New(ctx context.Context, s *session.Session, timeout time.Duration) *App {
 		newPackages(e),
 		newDiag(e),
 		newVPN(e),
+		newCellular(e),
+		newAddons(e),
 	}
 	return a
 }

@@ -179,6 +179,10 @@ Guided jobs that stage ordinary changes (so preflight, rollback and smart confir
 
 - **VPN screen**: lists configured WireGuard tunnels and peers with live handshake age, rx/tx traffic,
   endpoint and allowed IPs (`r` reload). Private keys and preshared keys are never shown.
+- **Cellular screen**: modem interfaces with live state, data used since boot and signal/operator data when
+  reported; `R` reconnects the interface (confirmed, write mode only).
+- **Add-ons screen**: SQM queues and adblock configuration with settings, enabled state, service state,
+  `t` to stage enable/disable and `R` to restart the service.
 - **WireGuard server / add a device / client.** Keys are generated on your PC (checked against the RFC 7748
   test vector). A device's config is shown once as a QR code you scan with the WireGuard app (the QR encoder
   is built in and was verified against a reference encoder and by decoding); its private key is never sent

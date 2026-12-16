@@ -129,6 +129,23 @@ config policy 'work_vpn'
 	list src_addr '192.168.1.50'
 	option enabled '1'
 
+package sqm
+
+config queue 'wan'
+	option enabled '1'
+	option interface 'wan'
+	option download '270000'
+	option upload '130000'
+	option qdisc 'cake'
+	option script 'piece_of_cake.qos'
+
+package adblock
+
+config adblock 'global'
+	option adb_enabled '1'
+	list adb_feed 'adaway'
+	list adb_feed 'adguard'
+
 package firewall
 
 config zone

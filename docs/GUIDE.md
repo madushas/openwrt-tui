@@ -33,6 +33,8 @@ Move between screens with `1`-`9`, `0` (tenth screen) or the mouse; `:` or `ctrl
 | Packages | apk: search, install, remove, upgrade (dry runs first) | `m` installed/upgradable, `/` search, `enter` info, `+` install, `-` remove, `U` update index, `r` reload |
 | Diagnostics | ping, traceroute, DNS lookup, full network check from the router | `h` host, `p` ping, `t` traceroute, `n` nslookup, `a` full network check, `d` router check, `c` cancel |
 | VPN | WireGuard tunnels and peers: live handshake age, traffic, endpoint, allowed IPs | `r` reload, `j`/`k` or arrows scroll, `g`/`G` top/bottom |
+| Cellular | Modem interfaces, live state, data used and signal/operator when reported | `R` reconnect, `r` reload, scroll keys |
+| Add-ons | SQM queues and adblock: status, settings, enable/disable and service restart | `t` enable/disable, `R` restart, `r` reload |
 
 Common keys: `j`/`k` or arrows move, `g`/`G` jump to top/bottom, `enter` opens/chooses, `esc` goes back or cancels, `r` reloads the list, `q` quits and `?` shows help.
 
