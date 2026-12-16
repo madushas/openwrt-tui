@@ -29,7 +29,7 @@ func newEvents(e *env) *eventsScreen { return &eventsScreen{e: e, loading: true}
 func (s *eventsScreen) Title() string   { return "Events" }
 func (s *eventsScreen) Capturing() bool { return false }
 func (s *eventsScreen) Keys() string {
-	return "f filter (all/clients/network/security/system)  g reload  up/down move"
+	return "f filter (all/clients/network/security/system)  r reload  up/down move"
 }
 
 func (s *eventsScreen) Status() string {
@@ -88,10 +88,14 @@ func (s *eventsScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			s.cur = clampInt(s.cur-1, 0, len(s.shown())-1)
 		case "down", "j":
 			s.cur = clampInt(s.cur+1, 0, len(s.shown())-1)
+		case "g", "home":
+			s.cur = 0
+		case "G", "end":
+			s.cur = clampInt(len(s.shown())-1, 0, len(s.shown())-1)
 		case "f":
 			s.group = (s.group + 1) % (len(events.Groups) + 1)
 			s.cur = 0
-		case "g":
+		case "r":
 			s.loading = true
 			return s, s.load()
 		}

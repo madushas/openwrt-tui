@@ -46,13 +46,16 @@ func (t *tasksScreen) showInfo(m infoMsg) {
 }
 
 func (t *tasksScreen) infoKey(k string) (screen, tea.Cmd) {
-	if k == "w" && t.saveConf != "" {
+	if k == "s" && t.saveConf != "" {
 		p, err := saveWGConfig(t.e.S.Host(), t.saveName, t.saveConf)
 		if err != nil {
 			return t, toastErr(err)
 		}
 		t.saveConf = ""
 		return t, toast("saved " + p + " (private: it holds the device's key)")
+	}
+	if k != "enter" && k != "esc" && k != "q" {
+		return t, nil
 	}
 	after := t.after
 	t.info, t.qrc, t.saveConf, t.after = nil, nil, "", nil
@@ -97,7 +100,7 @@ func (t *tasksScreen) infoView(w, h int) string {
 			need, rows = 2*need, need
 		}
 		if w < need || h < rows+len(lines)+1 {
-			for _, l := range wrap(fmt.Sprintf("The QR code needs a terminal of at least %d columns x %d rows (this one is %d x %d). Enlarge the window or zoom out (Ctrl and minus), then press any key and run the task again, or press w to save the config as a file and import it on the device.", need, rows+len(lines)+1, w, h), w-4) {
+			for _, l := range wrap(fmt.Sprintf("The QR code needs a terminal of at least %d columns x %d rows (this one is %d x %d). Enlarge the window or zoom out (Ctrl and minus), then press enter and run the task again, or press s to save the config as a file and import it on the device.", need, rows+len(lines)+1, w, h), w-4) {
 				b.WriteString("\n  " + sWarn.Render(l))
 			}
 			b.WriteString("\n")
@@ -317,7 +320,7 @@ func (t *tasksScreen) buildMore(f *form, key string) (tea.Cmd, bool) {
 		}
 		lines := []string{
 			fmt.Sprintf("Device %q staged with address %s. Apply the changes, THEN scan this on the device.", val(f, "name"), ip),
-			"This config holds the device's private key. It is shown once and not stored unless you press w.",
+			"This config holds the device's private key. It is shown once and not stored unless you press s.",
 		}
 		return func() tea.Msg {
 			return infoMsg{lines: lines, qrText: conf, saveConf: conf, saveName: val(f, "iface") + "-" + val(f, "name"), after: func() tea.Cmd { return gotoChanges }}

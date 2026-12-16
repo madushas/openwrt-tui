@@ -29,7 +29,7 @@ func (c *cronScreen) Keys() string {
 	if c.form != nil {
 		return "enter edit  s save  esc cancel"
 	}
-	return "t switch off/on  d delete  a add a job  g reload"
+	return "t switch off/on  n new job  d delete  r reload"
 }
 
 type cronMsg struct {
@@ -78,7 +78,11 @@ func (c *cronScreen) key(k string) (screen, tea.Cmd) {
 		c.cur = clampInt(c.cur-1, 0, len(c.jobs)-1)
 	case "down", "j":
 		c.cur = clampInt(c.cur+1, 0, len(c.jobs)-1)
-	case "g":
+	case "g", "home":
+		c.cur = 0
+	case "G", "end":
+		c.cur = clampInt(len(c.jobs)-1, 0, len(c.jobs)-1)
+	case "r":
 		c.loading = true
 		return c, c.load()
 	case "t", "d":
@@ -105,7 +109,7 @@ func (c *cronScreen) key(k string) (screen, tea.Cmd) {
 				return c.e.writeCron(nt, "job deleted")
 			}}
 		}
-	case "a":
+	case "n":
 		if t := c.readOnly(); t != nil {
 			return c, t
 		}

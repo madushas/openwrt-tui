@@ -31,7 +31,7 @@ func TestClientsScreenAndActions(t *testing.T) {
 	}
 	// name via the form
 	a.env.Staged.Clear()
-	press(t, a, "n")
+	press(t, a, "e")
 	if !cs.Capturing() {
 		t.Fatal("rename form did not open")
 	}
@@ -40,7 +40,7 @@ func TestClientsScreenAndActions(t *testing.T) {
 func TestClientsReadOnlyRefusesChanges(t *testing.T) {
 	a := newApp(t, true)
 	openTab(t, a, "Clients")
-	press(t, a, "b", "s", "n", "w")
+	press(t, a, "b", "s", "e", "w")
 	if a.env.Staged.Len() != 0 || scr(a, "Clients").Capturing() {
 		t.Fatal("read-only session changed something")
 	}

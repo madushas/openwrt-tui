@@ -37,7 +37,7 @@ func (h *healthScreen) Keys() string {
 	if h.showAcc {
 		return "enter details  a stop accepting  A back to findings"
 	}
-	return "enter details  f fix  a mark as intended  A accepted  r device role  g re-check"
+	return "enter details  f fix  a mark as intended  A accepted  R role  r re-check"
 }
 
 type healthMsg struct {
@@ -115,7 +115,11 @@ func (h *healthScreen) key(k string) (screen, tea.Cmd) {
 		h.cur = clampInt(h.cur+1, 0, len(h.list)-1)
 	case "enter":
 		h.open = !h.open
-	case "r":
+	case "g", "home":
+		h.cur = 0
+	case "G", "end":
+		h.cur = clampInt(len(h.list)-1, 0, len(h.list)-1)
+	case "R":
 		next := health.RoleAuto
 		for i, r := range health.Roles {
 			if r == h.pinned {
@@ -159,7 +163,7 @@ func (h *healthScreen) key(k string) (screen, tea.Cmd) {
 			return h, toast("no longer accepted: it is back in the findings")
 		}
 		return h, toast("marked as intended; it returns if the finding changes (A shows the accepted list)")
-	case "g":
+	case "r":
 		h.loading = true
 		h.e.invalidate()
 		return h, h.load()

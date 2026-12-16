@@ -36,7 +36,7 @@ func newPackages(e *env) *packagesScreen {
 func (p *packagesScreen) Title() string   { return "Packages" }
 func (p *packagesScreen) Capturing() bool { return p.typing }
 func (p *packagesScreen) Keys() string {
-	return "i installed  u upgradable  / search  enter info  + install  - remove  U update index"
+	return "m installed/upgradable  / search  enter info  + install  - remove  U update index  r reload"
 }
 
 type pkgListMsg struct {
@@ -156,9 +156,19 @@ func (p *packagesScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		p.cur = clampInt(p.cur-1, 0, len(p.list)-1)
 	case "down", "j":
 		p.cur = clampInt(p.cur+1, 0, len(p.list)-1)
-	case "i", "u":
-		p.mode = map[string]string{"i": "installed", "u": "upgradable"}[m.String()]
+	case "g", "home":
+		p.cur = 0
+	case "G", "end":
+		p.cur = clampInt(len(p.list)-1, 0, len(p.list)-1)
+	case "m":
+		if p.mode == "installed" {
+			p.mode = "upgradable"
+		} else {
+			p.mode = "installed"
+		}
 		p.cur, p.detail = 0, ""
+		return p, p.load()
+	case "r":
 		return p, p.load()
 	case "/":
 		p.typing = true

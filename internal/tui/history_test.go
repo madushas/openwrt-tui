@@ -140,7 +140,7 @@ func TestReadOnlyRestoreRefused(t *testing.T) {
 	a := newApp(t, true)
 	h := scr(a, "History").(*histScreen)
 	h.list = nil
-	_, cmd := h.key("r")
+	_, cmd := h.key("u")
 	if cmd == nil {
 		t.Fatal("no feedback")
 	}

@@ -244,7 +244,7 @@ func TestRefusedExplainsAndOffersRetry(t *testing.T) {
 	h.start()
 	h.mustContain("connection refused")
 	h.mustContain("dropbear")
-	h.key("w") // the key wizard is for authentication failures only
+	h.key("k") // the key wizard is for authentication failures only
 	if h.root.c.st != stFail {
 		t.Fatal("wizard opened for a non-auth failure")
 	}
@@ -296,7 +296,7 @@ func TestChangedHostKeyOffersNoWayThrough(t *testing.T) {
 	h.mustContain("host key changed")
 	h.mustContain("ssh-keygen -R 192.0.2.1")
 	h.mustContain("known_hosts:7")
-	h.key("y", "w", "r") // none of these may bypass the warning
+	h.key("y", "k", "r") // none of these may bypass the warning
 	if len(h.pinned) != 0 || h.root.app != nil || h.root.c.st == stHostKey || h.root.c.st == stWizKey {
 		t.Fatalf("state=%v pinned=%v", h.root.c.st, h.pinned)
 	}
@@ -319,7 +319,7 @@ func TestAuthFailureLeadsToKeyWizardAndInstall(t *testing.T) {
 	}
 	h.start()
 	h.mustContain("did not accept any of your keys")
-	h.key("w")
+	h.key("k")
 	h.mustContain("id_ed25519_owrt.pub")
 	h.mustContain("Create a new ed25519 key")
 	h.key("enter") // choose the existing key
@@ -346,7 +346,7 @@ func TestInstallFailureExplainsWhy(t *testing.T) {
 	}
 	h.next = func(string, []string) transport.Transport { return errTransport{"Permission denied (publickey)."} }
 	h.start()
-	h.key("w", "enter", "enter")
+	h.key("k", "enter", "enter")
 	h.send(installDoneMsg{errors.New("exit status 255")})
 	h.mustContain("no root password")
 }
@@ -358,7 +358,7 @@ func TestStillDeniedAfterInstallMentionsSSHAdd(t *testing.T) {
 	}
 	h.next = func(string, []string) transport.Transport { return errTransport{"Permission denied (publickey)."} }
 	h.start()
-	h.key("w", "enter", "enter")
+	h.key("k", "enter", "enter")
 	h.send(installDoneMsg{nil})
 	h.mustContain("ssh-add /k/id_ed25519_x")
 }

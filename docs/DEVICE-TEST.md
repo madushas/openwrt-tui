@@ -9,7 +9,7 @@ reads. Use a spare router or be ready to reach it by cable.
    Tasks, Cron, Health, Config, Changes, History, Services, Events, Logs, Packages,
    Diagnostics). Nothing should show an error toast; resize the window small and large.
 4. Health: read each finding. Does each one describe your setup correctly? Mark the intended ones
-   with `a`. Check the role line is right (press `r` to pin it if not). Report wrong findings.
+   with `a`. Check the role line is right (press `R` to pin it if not). Report wrong findings.
 5. Clients: names, signal and (after `sysctl -w net.netfilter.nf_conntrack_acct=1`) traffic.
 6. Start with `-write`. Make one harmless change (a DHCP lease note), apply it with rollback,
    confirm, and check History shows it. Then try Undo.

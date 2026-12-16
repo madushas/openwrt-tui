@@ -35,7 +35,7 @@ func (d *diagScreen) Title() string   { return "Diagnostics" }
 func (d *diagScreen) Init() tea.Cmd   { return nil }
 func (d *diagScreen) Capturing() bool { return d.typing }
 func (d *diagScreen) Keys() string {
-	return "h edit host  p ping  t traceroute  n nslookup  d check router  c cancel"
+	return "h edit host  p ping  t traceroute  n nslookup  d router check  c cancel"
 }
 
 type diagDoneMsg struct {
@@ -115,6 +115,10 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 			d.cancel = nil
 		}
 		d.busy = ""
+	case "g", "home":
+		d.vp.GotoTop()
+	case "G", "end":
+		d.vp.GotoBottom()
 	case "p":
 		if d.busy != "" {
 			return d, toast("busy: press c to cancel")

@@ -88,7 +88,7 @@ func (d *secEditor) Keys() string {
 	if d.spec.Ordered {
 		k += "  K/J move up/down"
 	}
-	return k + "  g reload"
+	return k + "  r reload"
 }
 
 func (d *secEditor) Init() tea.Cmd { return d.load() }
@@ -212,7 +212,11 @@ func (d *secEditor) key(k string) (screen, tea.Cmd) {
 		d.cur = clampInt(d.cur-1, 0, len(rows)-1)
 	case "down", "j":
 		d.cur = clampInt(d.cur+1, 0, len(rows)-1)
-	case "g":
+	case "g", "home":
+		d.cur = 0
+	case "G", "end":
+		d.cur = clampInt(len(rows)-1, 0, len(rows)-1)
+	case "r":
 		d.loading = true
 		d.e.invalidate()
 		return d, d.load()
@@ -354,7 +358,7 @@ func (d *secEditor) stage(list []changes.Change, warn []string) tea.Cmd {
 			return toastErr(err)
 		}
 	}
-	msg := "staged; review and apply on the Changes screen (c)"
+	msg := "staged; review and apply on the Changes screen (0)"
 	if len(warn) > 0 {
 		msg += ". Note: " + strings.Join(warn, "; ")
 	}

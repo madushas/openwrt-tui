@@ -272,6 +272,10 @@ func (c *changesScreen) key(k string) (screen, tea.Cmd) {
 		c.cur = clampInt(c.cur-1, 0, n-1)
 	case "down", "j":
 		c.cur = clampInt(c.cur+1, 0, n-1)
+	case "g", "home":
+		c.cur = 0
+	case "G", "end":
+		c.cur = max0(n - 1)
 	case "backspace", "delete":
 		c.e.Staged.Remove(c.cur)
 		c.cur = clampInt(c.cur, 0, c.e.Staged.Len()-1)

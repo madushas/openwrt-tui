@@ -17,21 +17,23 @@ Move between screens with `1`-`9`, `0` (tenth screen) or the mouse; `:` or `ctrl
 | Screen | What it does | Keys |
 |---|---|---|
 | Dashboard | Live traffic, CPU, memory, clients | `i` interface, `p` pause, `+`/`-` speed, `u` bits/bytes, `j`/`k` clients, `R` reboot |
-| Network | Interfaces, bridges, VLANs, routes, firewall zones, forwardings, rules, port forwards (sub-tabs) | `[` `]` sub-tab, `enter` edit, `n` new, `d` delete, `K`/`J` move a rule or port forward up/down, `g` reload |
-| Wi-Fi | Radios and networks; options come from the hardware's real capabilities | `enter` edit, `t` enable/disable |
-| DHCP | Pools and reservations | `enter` edit, `n` new, `s` make static, `d` delete |
-| Clients | Every device in one list: leases, ARP, Wi-Fi stations, routing policy, traffic | `n` name, `s` static lease, `b` block, `v` route via VPN/WAN, `k` kick, `w` wake, `t` sort by traffic |
+| Network | Interfaces, bridges, VLANs, routes, firewall zones, forwardings, rules, port forwards (sub-tabs) | `[` `]` sub-tab, `enter` edit, `n` new, `d` delete, `K`/`J` move a rule or port forward up/down, `r` reload |
+| Wi-Fi | Radios and networks; options come from the hardware's real capabilities | `enter` edit, `t` enable/disable, `r` reload |
+| DHCP | Pools and reservations | `enter` edit, `n` new, `s` make static, `d` delete, `r` reload |
+| Clients | Every device in one list: leases, ARP, Wi-Fi stations, routing policy, traffic | `e` rename, `s` static lease, `b` block, `v` route via VPN/WAN, `x` kick, `w` wake, `t` sort by traffic, `r` reload |
 | Tasks | Wizards: guest network, port forward, upstream DNS, WireGuard (server, device with QR code, client), Wi-Fi schedule, scheduled reboot, backup, safe upgrade, firmware image check | `enter` start |
-| Cron | The crontab, with each edit confirmed and read back | `a` add, `t` switch off/on, `d` delete |
-| Health | Misconfigurations, security, flash space, temperature, VPN handshakes | `enter` details, `f` stage the fix |
-| Config | Raw UCI browser and editor; secrets masked | `e` edit, `d` delete, `v` reveal |
+| Cron | The crontab, with each edit confirmed and read back | `n` new, `t` switch off/on, `d` delete, `r` reload |
+| Health | Misconfigurations, security, flash space, temperature, VPN handshakes | `enter` details, `f` stage the fix, `a` mark as intended, `A` accepted, `R` role, `r` re-check |
+| Config | Raw UCI browser and editor; secrets masked | `enter` open, `esc` back, `e` edit, `d` delete, `v` reveal, `r` reload |
 | Changes | Review, then apply what you staged | `a` apply, `m` rollback mode, `h` smart confirm, `t` timeout, `x` clear |
-| History | Every applied change, with undo | `enter` details, `r` restore |
-| Services | init scripts | `s` start, `x` stop, `r` restart, `e` enable, `d` disable |
-| Events | Timeline from the log: joins, leaves, DHCP, link changes, SSH logins, cron, reboots | `f` filter |
-| Logs | The system log | `l` level, `/` filter, `f` follow |
-| Packages | apk: search, install, remove, upgrade (dry runs first) | `i`, `u`, `/`, `+`, `-`, `U` |
-| Diagnostics | ping, traceroute, DNS lookup from the router | `h` host, `p`, `t`, `n` |
+| History | Every applied change, with undo | `enter` details, `u` restore, `a` accept drift, `r` reload |
+| Services | init scripts | `s` start, `x` stop, `r` restart, `e` enable, `d` disable, `R` reload list |
+| Events | Timeline from the log: joins, leaves, DHCP, link changes, SSH logins, cron, reboots | `f` filter, `r` reload |
+| Logs | The system log | `l` level, `/` filter, `f` follow, `r` reload |
+| Packages | apk: search, install, remove, upgrade (dry runs first) | `m` installed/upgradable, `/` search, `enter` info, `+` install, `-` remove, `U` update index, `r` reload |
+| Diagnostics | ping, traceroute, DNS lookup from the router | `h` host, `p` ping, `t` traceroute, `n` nslookup, `d` router check, `c` cancel |
+
+Common keys: `j`/`k` or arrows move, `g`/`G` jump to top/bottom, `enter` opens/chooses, `esc` goes back or cancels, `r` reloads the list, `q` quits and `?` shows help.
 
 ## How changes stay safe
 
@@ -78,7 +80,7 @@ to the finding's exact wording: if the configuration changes so the finding chan
 Wi-Fi becomes open), it comes back. Findings now state the facts they rest on, such as
 whether the Wi-Fi has a password, and only become problems when anyone can join.
 
-## Device role (Health, key r)
+## Device role (Health, key R)
 
 The Health header shows the role the checks assume: router (WAN faces the internet),
 firewall/VPN behind another router, access point only, or Wi-Fi repeater. It is detected from
@@ -101,7 +103,7 @@ on any router. Extra checks for this role: data used since boot, a note when the
 carrier-grade NAT (100.64.0.0/10, so nothing can connect in), a note about WireGuard servers
 on SIM links, and port-forward findings explain that carriers usually block inbound
 connections. The role is chosen from the default route's device; a USB-tethered phone (usb0)
-is treated as cellular too. If the guess is wrong, press r on Health to pin a role.
+is treated as cellular too. If the guess is wrong, press R on Health to pin a role.
 
 ## Events: repeats and reconnecting devices
 

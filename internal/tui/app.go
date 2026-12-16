@@ -559,6 +559,7 @@ func (a *App) helpText() string {
 	line("tab, shift+tab", "next / previous screen")
 	line("1-9, 0", "jump to a screen; later ones via tab, : or a click")
 	line(": or ctrl+p", "command palette: type to find anything")
+	line("esc", "cancel / go back")
 	line("?", "this help")
 	line("q, ctrl+c", "quit")
 	b.WriteString("\n " + sAccent.Render(cur.Title()) + "\n")

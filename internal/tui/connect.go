@@ -498,7 +498,7 @@ func (c *connect) key(m tea.KeyPressMsg) tea.Cmd {
 			return c.startManual(c.target)
 		case "a":
 			c.backToPick()
-		case "w":
+		case "k":
 			if c.failKind == sshcheck.AuthDenied {
 				c.keys = c.sys.Keys()
 				c.cur, c.st = 0, stWizKey
@@ -680,7 +680,7 @@ func (c *connect) Keys() string {
 		return "y save and continue  n cancel"
 	case stFail:
 		if c.failKind == sshcheck.AuthDenied {
-			return "w set up key login  r retry  e other address  a address list"
+			return "k set up key login  r retry  e other address  a address list"
 		}
 		if c.failKind == sshcheck.HostKeyChanged {
 			return "e other address  a address list"

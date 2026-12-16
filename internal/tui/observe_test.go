@@ -49,7 +49,7 @@ func TestClientsTrafficRatesAndSort(t *testing.T) {
 	if cs.trafficCell("192.168.1.50") == "" || strings.Contains(cs.trafficCell("192.168.1.50"), "/s") {
 		t.Fatalf("first sample should show open-connection bytes, got %q", cs.trafficCell("192.168.1.50"))
 	}
-	press(t, a, "g")
+	press(t, a, "r")
 	if got := cs.trafficCell("192.168.1.50"); !strings.Contains(got, "/s") {
 		t.Fatalf("second sample should show rates, got %q", got)
 	}

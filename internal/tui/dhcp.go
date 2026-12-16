@@ -70,7 +70,7 @@ func (d *dhcpScreen) Keys() string {
 	if d.form != nil {
 		return "enter edit  s stage  esc cancel"
 	}
-	return "enter edit  n new reservation  s make static  d delete  g reload"
+	return "enter edit  n new reservation  s make static  d delete  r reload"
 }
 
 type dhcpMsg struct {
@@ -179,7 +179,11 @@ func (d *dhcpScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		d.cur = clampInt(d.cur-1, 0, len(d.rows())-1)
 	case "down", "j":
 		d.cur = clampInt(d.cur+1, 0, len(d.rows())-1)
-	case "g":
+	case "g", "home":
+		d.cur = 0
+	case "G", "end":
+		d.cur = clampInt(len(d.rows())-1, 0, len(d.rows())-1)
+	case "r":
 		d.e.invalidate()
 		return d, d.load()
 	case "enter", "e":
@@ -350,7 +354,7 @@ func (d *dhcpScreen) stage(f *form) tea.Cmd {
 			return toastErr(err)
 		}
 	}
-	return toast("staged; review and apply on the Changes screen (c)")
+	return toast("staged; review and apply on the Changes screen (0)")
 }
 
 func (d *dhcpScreen) stageDelete() (screen, tea.Cmd) {
@@ -366,7 +370,7 @@ func (d *dhcpScreen) stageDelete() (screen, tea.Cmd) {
 	if err := d.e.Staged.Add(c); err != nil {
 		return d, toastErr(err)
 	}
-	return d, toast("delete staged; review it on the Changes screen (c)")
+	return d, toast("delete staged; review it on the Changes screen (0)")
 }
 
 func (d *dhcpScreen) View(w, h int) string {

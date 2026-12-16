@@ -144,11 +144,11 @@ func newHistory(e *env) *histScreen { return &histScreen{e: e} }
 func (h *histScreen) Title() string   { return "History" }
 func (h *histScreen) Capturing() bool { return false }
 func (h *histScreen) Keys() string {
-	k := "enter details  r restore this change"
+	k := "enter details  u restore this change"
 	if len(h.drift) > 0 {
 		k += "  a accept outside changes"
 	}
-	return k + "  g reload"
+	return k + "  r reload"
 }
 
 type histMsg struct {
@@ -213,13 +213,17 @@ func (h *histScreen) key(k string) (screen, tea.Cmd) {
 		h.cur = clampInt(h.cur+1, 0, len(h.list)-1)
 	case "enter":
 		h.detail = !h.detail
-	case "g":
+	case "g", "home":
+		h.cur = 0
+	case "G", "end":
+		h.cur = clampInt(len(h.list)-1, 0, len(h.list)-1)
+	case "r":
 		return h, h.load()
 	case "a":
 		if len(h.drift) > 0 {
 			return h, h.e.syncState()
 		}
-	case "r":
+	case "u":
 		if h.e.S.ReadOnly {
 			return h, toast("read-only mode: start with -write to restore")
 		}

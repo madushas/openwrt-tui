@@ -33,7 +33,7 @@ func newUCI(e *env) *uciScreen {
 func (u *uciScreen) Title() string   { return "Config" }
 func (u *uciScreen) Capturing() bool { return u.editing }
 func (u *uciScreen) Keys() string {
-	return "enter open  esc back  e edit  d delete  v reveal secrets  g reload"
+	return "enter open  esc back  e edit  d delete  v reveal secrets  r reload"
 }
 
 type uciMsg struct {
@@ -120,7 +120,11 @@ func (u *uciScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		if u.reveal {
 			return u, toast("secrets are visible; press v to hide them again")
 		}
-	case "g":
+	case "g", "home":
+		u.cur[u.level] = 0
+	case "G", "end":
+		u.cur[u.level] = max0(u.count() - 1)
+	case "r":
 		u.e.invalidate()
 		return u, u.load()
 	case "e":
@@ -177,7 +181,7 @@ func (u *uciScreen) editKey(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		if err != nil {
 			return u, toastErr(err)
 		}
-		return u, toast("staged; review and apply on the Changes screen (c)")
+		return u, toast("staged; review and apply on the Changes screen")
 	}
 	var cmd tea.Cmd
 	u.input, cmd = u.input.Update(m)
@@ -201,7 +205,7 @@ func (u *uciScreen) stageDelete() (screen, tea.Cmd) {
 	if err := u.e.Staged.Add(c); err != nil {
 		return u, toastErr(err)
 	}
-	return u, toast("delete staged; review it on the Changes screen (c)")
+	return u, toast("delete staged; review it on the Changes screen")
 }
 
 func (u *uciScreen) View(w, h int) string {

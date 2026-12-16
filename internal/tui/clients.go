@@ -37,7 +37,7 @@ func (c *clientsScreen) Keys() string {
 	if c.form != nil {
 		return "enter edit  s stage  esc cancel"
 	}
-	return "n name  s make static  b block/unblock  v route via VPN/WAN  k kick  w wake  t sort by traffic  g reload"
+	return "e rename  s make static  b block/unblock  v route via VPN/WAN  x kick  w wake  t sort by traffic  r reload"
 }
 
 type clientsMsg struct {
@@ -156,20 +156,23 @@ func (c *clientsScreen) stage(list []changes.Change, err error, what string) tea
 func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 	switch k {
 	case "up", "k":
-		if k == "k" {
-			break // "k" is kick; arrows and j/down move
-		}
 		c.cur = clampInt(c.cur-1, 0, len(c.list)-1)
 		return c, nil
 	case "down", "j":
 		c.cur = clampInt(c.cur+1, 0, len(c.list)-1)
+		return c, nil
+	case "g", "home":
+		c.cur = 0
+		return c, nil
+	case "G", "end":
+		c.cur = clampInt(len(c.list)-1, 0, len(c.list)-1)
 		return c, nil
 	case "t":
 		c.sortTraffic = !c.sortTraffic
 		c.sortList()
 		c.cur = 0
 		return c, nil
-	case "g":
+	case "r":
 		c.loading = true
 		c.e.invalidate()
 		return c, c.load()
@@ -185,7 +188,7 @@ func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 		return nil
 	}
 	switch k {
-	case "n":
+	case "e":
 		if t := write(); t != nil {
 			return c, t
 		}
@@ -223,7 +226,7 @@ func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 		}
 		c.formFor = "route"
 		c.form = newForm("Route "+cl.Display()+" via", &field{Label: "Interface", Key: "iface", Kind: kChoice, Choices: choices, Value: cur})
-	case "k":
+	case "x":
 		if t := write(); t != nil {
 			return c, t
 		}
@@ -332,7 +335,7 @@ func (c *clientsScreen) View(w, h int) string {
 	case !c.nowS.Acct:
 		foot = "traffic: byte counting is off; on the router run: " + traffic.EnableHint
 	case len(c.rates) == 0:
-		foot = "traffic: bytes of open connections; press g again for live rates"
+		foot = "traffic: bytes of open connections; press r to refresh for live rates"
 	}
 	if foot != "" {
 		h--

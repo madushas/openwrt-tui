@@ -24,7 +24,7 @@ func newServices(e *env) *servicesScreen { return &servicesScreen{e: e, loading:
 func (s *servicesScreen) Title() string   { return "Services" }
 func (s *servicesScreen) Capturing() bool { return false }
 func (s *servicesScreen) Keys() string {
-	return "s start  x stop  r restart  e enable  d disable  g reload list"
+	return "s start  x stop  r restart  e enable  d disable  R reload list"
 }
 
 type servicesMsg struct {
@@ -78,7 +78,11 @@ func (s *servicesScreen) key(k string) (screen, tea.Cmd) {
 		s.cur = clampInt(s.cur-1, 0, len(s.list)-1)
 	case "down", "j":
 		s.cur = clampInt(s.cur+1, 0, len(s.list)-1)
-	case "g":
+	case "g", "home":
+		s.cur = 0
+	case "G", "end":
+		s.cur = clampInt(len(s.list)-1, 0, len(s.list)-1)
+	case "R":
 		s.loading = true
 		return s, s.load()
 	default:

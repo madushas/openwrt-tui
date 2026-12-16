@@ -38,7 +38,7 @@ func TestWireGuardServerThenPeerShowsQRAndNeverStoresClientKey(t *testing.T) {
 	if ts.info == nil || !strings.Contains(strings.Join(ts.info, "\n"), "Server public key") {
 		t.Fatalf("no info: %v", ts.info)
 	}
-	press(t, a, "x") // continue -> Changes
+	press(t, a, "enter") // close -> Changes
 	if v := view(a); strings.Contains(v, "private_key") && !strings.Contains(v, "••") && !strings.Contains(v, "***") {
 		t.Fatalf("private key may be visible:\n%s", v)
 	}
@@ -133,7 +133,7 @@ func TestWifiScheduleAndRebootViaCrontab(t *testing.T) {
 func TestCronReadOnlyAndBackup(t *testing.T) {
 	a := newApp(t, true)
 	openTab(t, a, "Cron")
-	press(t, a, "d", "t", "a")
+	press(t, a, "d", "t", "n")
 	if a.ask != nil || scr(a, "Cron").Capturing() {
 		t.Fatal("read-only session changed the schedule")
 	}

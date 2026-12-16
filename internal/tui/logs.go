@@ -42,7 +42,7 @@ func newLogs(e *env) *logsScreen {
 func (l *logsScreen) Title() string   { return "Logs" }
 func (l *logsScreen) Capturing() bool { return l.typing }
 func (l *logsScreen) Keys() string {
-	return "l level  / filter  f follow  g reload  up/down pgup/pgdn scroll"
+	return "l level  / filter  f follow  r reload  up/down pgup/pgdn scroll"
 }
 
 type logsMsg struct {
@@ -169,11 +169,16 @@ func (l *logsScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 func (l *logsScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 	if l.typing {
 		switch m.String() {
-		case "enter", "esc":
+		case "enter":
 			l.typing = false
 			l.input.Blur()
 			l.filter.Contains = l.input.Value()
 			l.refresh()
+			return l, nil
+		case "esc":
+			l.typing = false
+			l.input.Blur()
+			l.input.SetValue(l.filter.Contains)
 			return l, nil
 		}
 		var cmd tea.Cmd
@@ -194,8 +199,12 @@ func (l *logsScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 			return l, toast("stopped following")
 		}
 		return l, l.startFollow()
-	case "g":
+	case "r":
 		return l, l.fetch()
+	case "g", "home":
+		l.vp.GotoTop()
+	case "G", "end":
+		l.vp.GotoBottom()
 	default:
 		var cmd tea.Cmd
 		l.vp, cmd = l.vp.Update(m)
