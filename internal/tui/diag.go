@@ -34,7 +34,7 @@ func (d *diagScreen) Title() string   { return "Diagnostics" }
 func (d *diagScreen) Init() tea.Cmd   { return nil }
 func (d *diagScreen) Capturing() bool { return d.typing }
 func (d *diagScreen) Keys() string {
-	return "h edit host  p ping  t traceroute  n nslookup  d router check  c cancel"
+	return "h edit host  p ping  t traceroute  n nslookup  a full check  d router check  c cancel"
 }
 
 type diagDoneMsg struct {
@@ -150,6 +150,26 @@ func (d *diagScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		d.vp.GotoTop()
 	case "G", "end":
 		d.vp.GotoBottom()
+	case "a":
+		if d.busy != "" {
+			return d, toast("busy: press c to cancel")
+		}
+		d.set("checking gateway, internet and DNS ...")
+		return d, d.run("network check", func(ctx context.Context) diagDoneMsg {
+			checks, err := d.e.S.NetCheck(ctx, "1.1.1.1", "openwrt.org")
+			if err != nil {
+				return diagDoneMsg{err: err}
+			}
+			var lines []string
+			for _, c := range checks {
+				mark := "ok  "
+				if !c.OK {
+					mark = "FAIL"
+				}
+				lines = append(lines, fmt.Sprintf("%s  %-8s  %s", mark, c.Name, c.Summary))
+			}
+			return diagDoneMsg{title: "Network check", text: strings.Join(lines, "\n")}
+		})
 	case "p":
 		if d.busy != "" {
 			return d, toast("busy: press c to cancel")

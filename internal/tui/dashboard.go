@@ -441,18 +441,19 @@ func (d *dashboard) panelNetwork(w, h int) string {
 		if f.Default {
 			name += " ★"
 		}
-		lines = append(lines, chipGood.Render("UP")+" "+sBold.Render(name)+sDim.Render("  "+f.Proto+"  "+f.Device))
-		detail := ""
+		addr := ""
 		if len(f.Addrs) > 0 {
-			detail = f.Addrs[0]
+			addr = f.Addrs[0]
 		} else {
-			detail = sDim.Render("no address")
+			addr = "no address"
 		}
-		if f.Uptime > 0 {
-			detail += sDim.Render("  · up " + uptime(f.Uptime))
-		}
-		lines = append(lines, "   "+detail)
 		if f.Default {
+			lines = append(lines, chipGood.Render("UP")+" "+sBold.Render(name)+sDim.Render("  "+f.Proto+"  "+f.Device))
+			detail := addr
+			if f.Uptime > 0 {
+				detail += sDim.Render("  · up " + uptime(f.Uptime))
+			}
+			lines = append(lines, "   "+detail)
 			var extra []string
 			if f.Gateway != "" {
 				extra = append(extra, "gw "+f.Gateway)
@@ -463,7 +464,11 @@ func (d *dashboard) panelNetwork(w, h int) string {
 			if len(extra) > 0 {
 				lines = append(lines, "   "+sDim.Render(strings.Join(extra, "  ")))
 			}
+			continue
 		}
+		// Secondary interfaces get one compact line so a router with several
+		// uplinks/VPNs still shows them all in the panel.
+		lines = append(lines, chipGood.Render("UP")+" "+sBold.Render(name)+sDim.Render("  "+f.Proto+"  "+addr))
 	}
 	if len(down) > 0 {
 		var names []string

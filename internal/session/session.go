@@ -29,6 +29,7 @@ import (
 	"github.com/madushakv/owrt-tui/internal/transport"
 	"github.com/madushakv/owrt-tui/internal/uci"
 	"github.com/madushakv/owrt-tui/internal/validate"
+	"github.com/madushakv/owrt-tui/internal/wg"
 	"github.com/madushakv/owrt-tui/internal/wificaps"
 )
 
@@ -229,6 +230,34 @@ func (s *Session) Nslookup(ctx context.Context, name, server string) (string, er
 // Traceroute streams hops from the router as they are discovered.
 func (s *Session) Traceroute(ctx context.Context, host string, onLine func(string)) error {
 	return diag.Traceroute(ctx, s.T, host, onLine)
+}
+
+// NetCheck checks gateway, internet and DNS reachability from the router.
+func (s *Session) NetCheck(ctx context.Context, target, dnsName string) ([]diag.CheckResult, error) {
+	sample, err := s.Sample(ctx)
+	if err != nil {
+		return nil, err
+	}
+	gateway := ""
+	for _, f := range sample.Ifaces {
+		if f.Default && f.Gateway != "" {
+			gateway = f.Gateway
+			break
+		}
+	}
+	return diag.RunChecks(ctx, s.T, gateway, target, dnsName), nil
+}
+
+// WGStatus reads live WireGuard interface and peer state. It only reads.
+func (s *Session) WGStatus(ctx context.Context) ([]wg.InterfaceStatus, error) {
+	res, err := s.T.Run(ctx, "wg show all dump 2>&1", nil)
+	if err != nil {
+		return nil, err
+	}
+	if res.ExitCode != 0 {
+		return nil, fmt.Errorf("wg show failed (exit %d): %s", res.ExitCode, strings.TrimSpace(res.Stdout))
+	}
+	return wg.ParseDump(res.Stdout), nil
 }
 
 // Doctor checks what the router has for each feature. It only reads.

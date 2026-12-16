@@ -17,7 +17,7 @@ Move between screens with `1`-`9`, `0` (tenth screen) or the mouse; `:` or `ctrl
 | Screen | What it does | Keys |
 |---|---|---|
 | Dashboard | Live traffic, CPU, memory, clients | `i` interface, `p` pause, `+`/`-` speed, `u` bits/bytes, `j`/`k` clients, `R` reboot |
-| Network | Interfaces, bridges, VLANs, routes, firewall zones, forwardings, rules, port forwards (sub-tabs) | `[` `]` sub-tab, `enter` edit, `n` new, `d` delete, `K`/`J` move a rule or port forward up/down, `r` reload |
+| Network | Interfaces, bridges, VLANs, routes, policy routing (pbr), firewall zones, forwardings, rules, port forwards (sub-tabs) | `[` `]` sub-tab, `enter` edit, `n` new, `d` delete, `t` switch off/on, `K`/`J` move a rule or port forward up/down, `r` reload |
 | Wi-Fi | Radios and networks; options come from the hardware's real capabilities | `enter` edit, `t` enable/disable, `r` reload |
 | DHCP | Pools and reservations | `enter` edit, `n` new, `s` make static, `d` delete, `r` reload |
 | Clients | Every device in one list: leases, ARP, Wi-Fi stations, routing policy, traffic | `e` rename, `s` static lease, `b` block, `v` route via VPN/WAN, `x` kick, `w` wake, `t` sort by traffic, `r` reload |
@@ -31,7 +31,8 @@ Move between screens with `1`-`9`, `0` (tenth screen) or the mouse; `:` or `ctrl
 | Events | Timeline from the log: joins, leaves, DHCP, link changes, SSH logins, cron, reboots | `f` filter, `r` reload |
 | Logs | The system log | `l` level, `/` filter, `f` follow, `r` reload |
 | Packages | apk: search, install, remove, upgrade (dry runs first) | `m` installed/upgradable, `/` search, `enter` info, `+` install, `-` remove, `U` update index, `r` reload |
-| Diagnostics | ping, traceroute, DNS lookup from the router | `h` host, `p` ping, `t` traceroute, `n` nslookup, `d` router check, `c` cancel |
+| Diagnostics | ping, traceroute, DNS lookup, full network check from the router | `h` host, `p` ping, `t` traceroute, `n` nslookup, `a` full network check, `d` router check, `c` cancel |
+| VPN | WireGuard tunnels and peers: live handshake age, traffic, endpoint, allowed IPs | `r` reload, `j`/`k` or arrows scroll, `g`/`G` top/bottom |
 
 Common keys: `j`/`k` or arrows move, `g`/`G` jump to top/bottom, `enter` opens/chooses, `esc` goes back or cancels, `r` reloads the list, `q` quits and `?` shows help.
 

@@ -144,6 +144,9 @@ func TestSample(t *testing.T) {
 			t.Errorf("sample output missing %q:\n%s", want, out)
 		}
 	}
+	if strings.Contains(out, "no sensor") {
+		t.Errorf("a missing temperature sensor should be omitted, not printed as a fake row:\n%s", out)
+	}
 	code, raw, _ := run(t, "sample", "-raw")
 	if code != 0 || !strings.Contains(raw, "##owrt-metrics") || !strings.Contains(raw, "##end") {
 		t.Fatalf("-raw should print the unparsed router output:\n%s", raw)

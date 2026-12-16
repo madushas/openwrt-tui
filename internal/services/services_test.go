@@ -110,8 +110,9 @@ func TestDo(t *testing.T) {
 }
 
 // Real procd output from an OpenWrt 25.12 router: adblock and pbr are
-// one-shot services whose instance ended cleanly, which is not a crash.
-func TestOneShotServicesAreNotStopped(t *testing.T) {
+// one-shot services whose instance ended cleanly. That is "done", not a crash
+// and not an unknown/missing unit.
+func TestOneShotServicesAreDoneNotStopped(t *testing.T) {
 	js := `{"adblock":{"instances":{"adblock":{"running":false,"exit_code":0}}},
 "pbr":{"instances":{"main":{"running":false,"exit_code":0}}},
 "crashy":{"instances":{"i":{"running":false,"exit_code":1}}},
@@ -119,11 +120,14 @@ func TestOneShotServicesAreNotStopped(t *testing.T) {
 "cron":{"instances":{"instance1":{"running":true,"pid":1234}}}}`
 	got := parseProcd(js)
 	for _, n := range []string{"adblock", "pbr"} {
-		if _, ok := got[n]; ok {
-			t.Errorf("%s: clean one-shot exit must not be reported (got %v)", n, got[n])
+		if got[n] != Done {
+			t.Errorf("%s: want Done, got %v", n, got[n])
 		}
 	}
 	if got["crashy"] != Stopped || got["gone"] != Stopped || got["cron"] != Running {
 		t.Errorf("states wrong: %v", got)
+	}
+	if Done.String() != "done" {
+		t.Errorf("Done label = %q", Done.String())
 	}
 }

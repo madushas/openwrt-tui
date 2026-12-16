@@ -210,6 +210,7 @@ func (c *changesScreen) Commands() []paletteItem {
 
 func (d *diagScreen) Commands() []paletteItem {
 	return []paletteItem{
+		item(d, "Diagnostics: full network check", "a", "a"),
 		item(d, "Diagnostics: ping", "p", "p"),
 		item(d, "Diagnostics: traceroute", "t", "t"),
 		item(d, "Diagnostics: nslookup", "n", "n"),

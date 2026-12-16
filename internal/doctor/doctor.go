@@ -114,11 +114,16 @@ func Parse(out string) Report {
 		}
 		r.Items = append(r.Items, it)
 	}
-	// the package manager: one of apk/opkg is enough
+	// the package manager: one of apk/opkg is enough, and the one that is
+	// absent is not an item at all (reporting it as "ok opkg" would be false)
 	apk, opkg := find(r, "apk"), find(r, "opkg")
-	if apk != nil && opkg != nil && (apk.OK || opkg.OK) {
-		apk.OK, opkg.OK = true, true
-		apk.Hint, opkg.Hint = "", ""
+	if apk != nil && opkg != nil {
+		switch {
+		case apk.OK && !opkg.OK:
+			r.Items = without(r.Items, "opkg")
+		case opkg.OK && !apk.OK:
+			r.Items = without(r.Items, "apk")
+		}
 	}
 	if v, ok := vals["uid"]; ok && v != "" {
 		r.Items = append(r.Items, Item{Name: "root login", OK: v == "0", Level: Core, Feature: "everything that changes the router",
@@ -134,6 +139,16 @@ func Parse(out string) Report {
 			Feature: "routing chosen domains through a VPN or SIM", Hint: "replace dnsmasq with dnsmasq-full (Packages)"})
 	}
 	return r
+}
+
+func without(items []Item, name string) []Item {
+	out := items[:0]
+	for _, it := range items {
+		if it.Name != name {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 func find(r Report, name string) *Item {

@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"io"
+	"strings"
 	"testing"
 	"time"
 
@@ -31,6 +32,18 @@ func (b *blockingTransport) Run(ctx context.Context, _ string, _ io.Reader) (tra
 }
 func (b *blockingTransport) Describe() string { return "blocking" }
 func (b *blockingTransport) Close() error     { return nil }
+
+func TestDiagFullNetworkCheck(t *testing.T) {
+	a := newApp(t, true)
+	openTab(t, a, "Diagnostics")
+	press(t, a, "a")
+	v := plain(a.render())
+	for _, want := range []string{"Network check", "gateway", "internet", "dns", "ok"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("network check missing %q:\n%s", want, v)
+		}
+	}
+}
 
 func TestDiagCancelStopsPing(t *testing.T) {
 	b := &blockingTransport{started: make(chan struct{}, 1), stopped: make(chan struct{}, 1)}

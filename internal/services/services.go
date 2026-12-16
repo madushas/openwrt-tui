@@ -21,9 +21,10 @@ const (
 	Unknown State = iota // not registered with procd, or no instance
 	Stopped
 	Running
+	Done // one-shot service whose last run succeeded (adblock, pbr)
 )
 
-func (s State) String() string { return [...]string{"-", "stopped", "running"}[s] }
+func (s State) String() string { return [...]string{"-", "stopped", "running", "done"}[s] }
 
 // Service is one /etc/init.d entry.
 type Service struct {
@@ -116,8 +117,7 @@ func parseProcd(js string) map[string]State {
 			continue
 		}
 		// One-shot services (adblock, pbr) leave an instance that ended
-		// cleanly (running false, exit_code 0). That is "done", not crashed,
-		// so it stays Unknown rather than Stopped.
+		// cleanly (running false, exit_code 0). That is "done", not crashed.
 		st, failed := Unknown, false
 		for _, in := range svc.Instances {
 			if in.Running {
@@ -128,11 +128,12 @@ func parseProcd(js string) map[string]State {
 				failed = true
 			}
 		}
-		if st != Running && failed {
-			st = Stopped
-		}
-		if st == Unknown {
-			continue
+		if st != Running {
+			if failed {
+				st = Stopped
+			} else {
+				st = Done
+			}
 		}
 		out[name] = st
 	}

@@ -113,6 +113,15 @@ func (d *secEditor) config() uci.Config {
 	return uci.Config{}
 }
 
+func (d *secEditor) hasConfig(name string) bool {
+	for _, c := range d.all {
+		if c.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
 func (d *secEditor) rows() []uci.Section {
 	var out []uci.Section
 	for _, s := range d.config().Sections {

@@ -142,6 +142,8 @@ func (s *servicesScreen) Detail(w, h int) string {
 		b.WriteString(" " + chipGood.Render("RUNNING") + "\n")
 	case services.Stopped:
 		b.WriteString(" " + chipWarn.Render("STOPPED") + "\n")
+	case services.Done:
+		b.WriteString(" " + chipDim.Render("DONE (one-shot)") + "\n")
 	default:
 		b.WriteString(" " + chipDim.Render("NO INSTANCE") + "\n")
 	}
@@ -186,6 +188,8 @@ func (s *servicesScreen) View(w, h int) string {
 			state = sGood.Render(state)
 		case services.Stopped:
 			state = sWarn.Render(state)
+		case services.Done:
+			state = sDim.Render(state)
 		default:
 			state = sDim.Render(state)
 		}

@@ -57,6 +57,22 @@ val nftset 0
 	}
 }
 
+func TestOnlyPresentPackageManagerIsReportedOK(t *testing.T) {
+	r := Parse("ok cmd apk\nno cmd opkg\n")
+	txt := r.Text()
+	if !strings.Contains(txt, "ok        apk") {
+		t.Fatalf("apk should be reported as ok:\n%s", txt)
+	}
+	if strings.Contains(txt, "opkg") {
+		t.Fatalf("absent opkg must not be reported as ok or missing:\n%s", txt)
+	}
+	r = Parse("no cmd apk\nok cmd opkg\n")
+	txt = r.Text()
+	if !strings.Contains(txt, "ok        opkg") || strings.Contains(txt, "apk") {
+		t.Fatalf("absent apk must not be reported:\n%s", txt)
+	}
+}
+
 func TestNonRootIsRequiredProblem(t *testing.T) {
 	r := Parse("val uid 1000\n")
 	if c, _, _ := r.Problems(); c != 1 {

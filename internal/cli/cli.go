@@ -554,8 +554,6 @@ func cmdSample(e env, args []string) error {
 	row("Memory", fmt.Sprintf("%.1f MiB available of %.1f MiB", float64(s.MemAvail)/1024, float64(s.MemTotal)/1024))
 	if s.HasTemp {
 		row("Temperature", fmt.Sprintf("%.0f C", s.TempC))
-	} else {
-		row("Temperature", "-  (no sensor found)")
 	}
 	row("Conntrack", fmt.Sprintf("%d of %d", s.CtCount, s.CtMax))
 	var names []string

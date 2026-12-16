@@ -75,6 +75,29 @@ func TestCommands(t *testing.T) {
 	}
 }
 
+func TestRunChecks(t *testing.T) {
+	f := (&transport.Fake{}).
+		On("ping -c 3 -W 2 '192.168.1.1'", busyboxPing).
+		On("ping -c 3 -W 2 '1.1.1.1'", iputilsPing).
+		On("nslookup 'openwrt.org'", "Server:\t127.0.0.1\nName:\topenwrt.org\nAddress: 1.2.3.4\n")
+	checks := RunChecks(context.Background(), f, "192.168.1.1", "1.1.1.1", "openwrt.org")
+	if len(checks) != 3 {
+		t.Fatalf("got %d checks: %+v", len(checks), checks)
+	}
+	for _, c := range checks {
+		if !c.OK {
+			t.Errorf("%s check failed: %+v", c.Name, c)
+		}
+	}
+	if checks[0].Summary == "" || checks[1].Summary == "" || checks[2].Summary != "openwrt.org resolved" {
+		t.Errorf("summaries: %+v", checks)
+	}
+	noGW := RunChecks(context.Background(), f, "", "1.1.1.1", "openwrt.org")
+	if noGW[0].OK || noGW[0].Summary != "no default gateway detected" {
+		t.Fatalf("missing gateway not explained: %+v", noGW[0])
+	}
+}
+
 func TestPingAndTracerouteOverTransport(t *testing.T) {
 	f := (&transport.Fake{}).
 		On("ping -c 4", busyboxPing).

@@ -15,7 +15,7 @@ installed on the router. Targets OpenWrt 25.12 (apk) with an opkg backend for
 | Package manager: apk + opkg, search ranking, mandatory `--simulate` | done, tested |
 | Init script manager (list, state, start/stop/restart/enable/disable) | done, tested |
 | Log reader and filter, follow mode | done, tested (follow streaming needs real ssh) |
-| Diagnostics: ping, traceroute, nslookup | done, tested |
+| Diagnostics: ping, traceroute, nslookup, one-key gateway/internet/DNS check | done, tested |
 | Secret masking (`private_key`, `psk`, passwords, ...) | done, tested |
 | Read-only mode, enforced in `internal/session` | done, mutation-tested |
 | Reboot / power off (detached so ssh exits cleanly) | done, tested |
@@ -177,6 +177,8 @@ Guided jobs that stage ordinary changes (so preflight, rollback and smart confir
   web, RDP and file-sharing ports.
 - **Upstream DNS**: Cloudflare, Quad9, Google or AdGuard; warns if adblock or https-dns-proxy is present.
 
+- **VPN screen**: lists configured WireGuard tunnels and peers with live handshake age, rx/tx traffic,
+  endpoint and allowed IPs (`r` reload). Private keys and preshared keys are never shown.
 - **WireGuard server / add a device / client.** Keys are generated on your PC (checked against the RFC 7748
   test vector). A device's config is shown once as a QR code you scan with the WireGuard app (the QR encoder
   is built in and was verified against a reference encoder and by decoding); its private key is never sent
@@ -194,8 +196,8 @@ Guided jobs that stage ordinary changes (so preflight, rollback and smart confir
 
 ## Network and firewall editors (phase 8)
 
-The Network screen has sections; `[` and `]` move between them: **Interfaces, Bridges, VLANs, Routes, Zones,
-Forwards, Rules, Port fwd**. In each: `enter` edit, `n` new, `d` delete, `t` switch a rule or forward off/on.
+The Network screen has sections; `[` and `]` move between them: **Interfaces, Bridges, VLANs, Routes,
+Policies (pbr), Zones, Forwards, Rules, Port fwd**. In each: `enter` edit, `n` new, `d` delete, `t` switch a rule or forward off/on.
 Everything is staged on the Changes screen first, and a long list (ports, networks) is rewritten the way UCI
 needs (delete + add_list).
 
@@ -204,6 +206,8 @@ needs (delete + add_list).
   routes; Wi-Fi networks attached to it are reported, not changed. WireGuard interfaces are managed under Tasks.
 - **Bridges / VLANs**: a port cannot be in two bridges; deleting a bridge is refused while an interface uses it.
 - **Routes**: shows the router's live routing table under the configured routes.
+- **Policies (pbr)**: list policy-routing policies (source/destination addresses, ports, protocol and target
+  interface); create, edit, delete and switch them off/on with `t`. Requires the `pbr` package.
 - **Firewall**: zones (a zone that rules or forwards still use cannot be deleted), forwardings, rules (with
   source/destination address, MAC, ports, action, family) and port forwards.
 
