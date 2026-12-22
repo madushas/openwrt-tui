@@ -29,7 +29,15 @@ func ruleDNSBypass(in Input) []Finding {
 		return nil
 	}
 	_, servers, _ := dnsmasq(in)
-	_, hasAdblock := cfg(in, "adblock")
+	// The adblock config file stays when the service is disabled.
+	hasAdblock := false
+	if ad, ok := cfg(in, "adblock"); ok {
+		for _, s := range ad.Sections {
+			if s.Type == "adblock" && opt(s, "adb_enabled") != "0" {
+				hasAdblock = true
+			}
+		}
+	}
 	if !hasAdblock && len(servers) == 0 {
 		return nil // nothing the router adds that could be bypassed
 	}

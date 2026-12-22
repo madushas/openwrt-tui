@@ -26,7 +26,7 @@ func ruleDanglingForward(in Input) []Finding {
 			continue
 		}
 		for _, k := range []string{"src", "dest"} {
-			if v := opt(s, k); v != "" && !zones[v] {
+			if v := opt(s, k); v != "" && v != "*" && !zones[v] {
 				out = append(out, Finding{
 					ID: "fwd-dangling:" + s.Ref() + ":" + k, Sev: Warn,
 					Title:  fmt.Sprintf("forwarding %s uses unknown zone '%s'", s.Ref(), v),
