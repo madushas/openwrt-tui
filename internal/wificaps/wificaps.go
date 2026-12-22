@@ -48,6 +48,7 @@ type Band struct {
 	VHT      bool
 	VHT160   bool
 	HE       bool
+	HE160    bool
 	Channels []Channel
 }
 
@@ -76,7 +77,7 @@ func Parse(out string) Caps {
 	var c Caps
 	var cur *Phy
 	var band *Band
-	inReg := false
+	inReg, selfManaged := false, false
 	flush := func() {
 		if band != nil && cur != nil && len(band.Channels) > 0 {
 			cur.Bands = append(cur.Bands, *band)
@@ -104,8 +105,17 @@ func Parse(out string) Caps {
 			continue
 		}
 		if inReg {
-			if m := ctryRe.FindStringSubmatch(t); m != nil && c.Country == "" {
-				c.Country = m[1]
+			// "iw reg get" prints the global domain first, then each phy's
+			// own domain. A self-managed phy country is the one that applies.
+			if strings.Contains(t, "(self-managed)") {
+				selfManaged = true
+				continue
+			}
+			if m := ctryRe.FindStringSubmatch(t); m != nil {
+				if c.Country == "" || selfManaged {
+					c.Country = m[1]
+				}
+				selfManaged = false
 			}
 			continue
 		}
@@ -125,6 +135,13 @@ func Parse(out string) Caps {
 			band.VHT160 = strings.Contains(t, "160") && !strings.Contains(t, "neither 160")
 		case strings.HasPrefix(t, "HE Iftypes") || strings.HasPrefix(t, "HE MAC Capabilities"):
 			band.HE = true
+		case strings.HasPrefix(t, "HE40/HE80"):
+			// iw decodes the HE channel-width bits, e.g. "HE40/HE80/5GHz".
+			band.HE = true
+		case strings.HasPrefix(t, "HE160"):
+			// "HE160/5GHz" or "HE160/HE80+80/5GHz": the 5 GHz field also
+			// covers 6 GHz radios.
+			band.HE, band.HE160 = true, true
 		default:
 			if m := freqRe.FindStringSubmatch(t); m != nil {
 				mhz, _ := strconv.ParseFloat(m[1], 64)
@@ -156,13 +173,22 @@ func bandOf(mhz int) string {
 }
 
 // For finds the radio that belongs to a wifi-device section: by its "path"
-// option when it has one, otherwise radioN is phyN.
+// option when it has one, otherwise radioN is phyN. When the path is known but
+// matches no radio, it refuses instead of guessing another radio.
 func (c Caps) For(radio, path string) (Phy, bool) {
 	if path != "" {
+		known := false
 		for _, p := range c.Phys {
-			if p.Path != "" && strings.HasSuffix(p.Path, path) {
+			if p.Path == "" {
+				continue
+			}
+			known = true
+			if strings.HasSuffix(p.Path, path) {
 				return p, true
 			}
+		}
+		if known {
+			return Phy{}, false
 		}
 	}
 	if n := strings.TrimPrefix(radio, "radio"); n != radio {
@@ -242,7 +268,7 @@ func (b Band) HTModes() []string {
 		}
 		if b.HE {
 			add("HE", 20, 40, 80)
-			if b.VHT160 {
+			if b.HE160 {
 				add("HE", 160)
 			}
 		}

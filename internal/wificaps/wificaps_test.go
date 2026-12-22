@@ -83,3 +83,62 @@ func TestEmptyAndGarbage(t *testing.T) {
 		t.Fatalf("garbage: %+v", c)
 	}
 }
+
+// A 6 GHz HE-only radio has no VHT block. iw decodes its HE width support as
+// "HE160/5GHz" (the field covers both 5 and 6 GHz), so 160 MHz must still be
+// offered.
+const he6g = `##owrt-wifi-caps
+##phy phy2 /sys/devices/pci0000:00/0000:01:00.0
+Wiphy phy2
+	wiphy index: 2
+	Band 4:
+		Frequencies:
+			* 5955 MHz [1] (23.0 dBm)
+			* 5975 MHz [5] (23.0 dBm)
+		HE Iftypes: managed
+			HE MAC Capabilities (0x000b9a181040):
+				+HTC HE Supported
+			HE PHY Capabilities: (0x1c604c89ffdb839c110c00):
+				HE40/HE80/5GHz
+				HE160/5GHz
+				HE160/HE80+80/5GHz
+				LDPC Coding in Payload
+##reg
+global
+country 00: DFS-UNSET
+	(2402 - 2472 @ 40), (N/A, 20), (3.00 dBm)
+phy#2 (self-managed)
+country US: DFS-FCC
+	(5925 - 7125 @ 320), (N/A, 12), (N/A)
+`
+
+func TestHE160FromDecodedIWLines(t *testing.T) {
+	c := Parse(he6g)
+	if c.Country != "US" {
+		t.Fatalf("a self-managed phy country must win over the global one: %q", c.Country)
+	}
+	p, ok := c.For("radio2", "0000:01:00.0")
+	if !ok {
+		t.Fatal("path did not match")
+	}
+	b, ok := p.Band("6g")
+	if !ok || !b.HE || !b.HE160 {
+		t.Fatalf("6g band %+v", b)
+	}
+	found := false
+	for _, m := range b.HTModes() {
+		if m == "HE160" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("HE160 not offered: %v", b.HTModes())
+	}
+}
+
+func TestForRefusesAWrongPath(t *testing.T) {
+	c := Parse(he6g)
+	if p, ok := c.For("radio2", "0000:99:00.0"); ok {
+		t.Fatalf("a known but wrong path matched another radio: %+v", p)
+	}
+}
