@@ -50,6 +50,7 @@ var specs = []spec{
 	{"cmd", "uqmi", Optional, "QMI modems (SIM)", "uqmi"},
 	{"cmd", "mmcli", Optional, "ModemManager modems (SIM)", "modemmanager"},
 	{"cmd", "gcom", Optional, "NCM and 3G modems (SIM)", "comgt"},
+	{"cmd", "etherwake", Optional, "wake-on-LAN from Clients", "etherwake"},
 }
 
 // Script prints one line per check, then a few values. It only reads.
