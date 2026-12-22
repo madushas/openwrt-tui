@@ -13,6 +13,7 @@ import (
 
 	"github.com/madushakv/owrt-tui/internal/compare"
 	"github.com/madushakv/owrt-tui/internal/demo"
+	"github.com/madushakv/owrt-tui/internal/discover"
 	"github.com/madushakv/owrt-tui/internal/profiles"
 	"github.com/madushakv/owrt-tui/internal/session"
 	"github.com/madushakv/owrt-tui/internal/transport"
@@ -117,8 +118,13 @@ func (g globals) openNamed(ctx context.Context, name string) (*session.Session, 
 		if p.Port != "" {
 			extra = append(extra, "-p", p.Port)
 		}
-		var err error
-		if t, err = transport.NewSSH(p.Target, true, extra...); err != nil {
+		// A profile file can be edited by hand: validate the target again
+		// before it reaches ssh.
+		target, err := discover.ExplicitTarget(p.Target)
+		if err != nil {
+			return nil, nil, fmt.Errorf("profile %q: %w", name, err)
+		}
+		if t, err = transport.NewSSH(target, true, extra...); err != nil {
 			return nil, nil, err
 		}
 	case name == "demo":

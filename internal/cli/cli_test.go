@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -131,6 +133,20 @@ func TestUsageErrors(t *testing.T) {
 	e.Reset()
 	if code := Run([]string{"probe"}, &o, &e); code != 2 || !strings.Contains(e.String(), "no router given") {
 		t.Errorf("no target: %d %q", code, e.String())
+	}
+}
+
+// A target is handed to ssh as an argument, so it must never be readable as an
+// ssh option.
+func TestTargetCannotBeAnSSHOption(t *testing.T) {
+	canary := filepath.Join(t.TempDir(), "canary")
+	var o, e bytes.Buffer
+	code := Run([]string{"-target", "-oProxyCommand=touch " + canary, "probe"}, &o, &e)
+	if code != 2 {
+		t.Fatalf("exit %d, want 2 (usage error): %s", code, e.String())
+	}
+	if _, err := os.Stat(canary); err == nil {
+		t.Fatal("the target was executed as an ssh option")
 	}
 }
 

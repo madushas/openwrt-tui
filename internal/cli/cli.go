@@ -17,6 +17,7 @@ import (
 
 	"github.com/madushakv/owrt-tui/internal/demo"
 	"github.com/madushakv/owrt-tui/internal/diag"
+	"github.com/madushakv/owrt-tui/internal/discover"
 	"github.com/madushakv/owrt-tui/internal/logs"
 	"github.com/madushakv/owrt-tui/internal/metrics"
 	"github.com/madushakv/owrt-tui/internal/session"
@@ -222,6 +223,12 @@ func (g globals) transport() (transport.Transport, error) {
 	if g.target == "" {
 		return nil, usageError("no router given: use -target user@host (or set OWRT_HOST), or -demo to try it without one")
 	}
+	// The target becomes an ssh argument: validate it so it can never be read
+	// as an ssh option (e.g. -oProxyCommand=...).
+	target, err := discover.ExplicitTarget(g.target)
+	if err != nil {
+		return nil, usageError(err.Error())
+	}
 	var extra []string
 	if g.identity != "" {
 		extra = append(extra, "-i", g.identity)
@@ -230,7 +237,7 @@ func (g globals) transport() (transport.Transport, error) {
 		extra = append(extra, "-p", g.port)
 	}
 	// batch=true: the program cannot show a password prompt, so use keys or an agent.
-	return transport.NewSSH(g.target, true, extra...)
+	return transport.NewSSH(target, true, extra...)
 }
 
 func usage(w io.Writer) {
