@@ -210,3 +210,64 @@ func TestMessagesStayShortAndPlain(t *testing.T) {
 		}
 	}
 }
+
+func TestAddressesListIsUsedForTheManagementInterface(t *testing.T) {
+	raw := strings.Replace(base, "\toption ipaddr '192.168.50.1'\n\toption netmask '255.255.255.0'\n", "\tlist addresses '192.168.50.1/24'\n", 1)
+	b, err := uci.ParseExport(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s changes.Set
+	_ = s.Add(set("network", "lan", "addresses", "192.168.20.1/24"))
+	if fs := Check(b, model.Overlay(b, &s), Context{Host: "192.168.50.1"}); !has(fs, "lockout-iface") {
+		t.Fatalf("%+v", fs)
+	}
+}
+
+func TestDefaultsInputIsPartOfTheLockout(t *testing.T) {
+	raw := strings.Replace(base, "config zone\n\toption name 'lan'\n\toption input 'ACCEPT'",
+		"config defaults\n\toption input 'ACCEPT'\n\nconfig zone\n\toption name 'lan'", 1)
+	b, err := uci.ParseExport(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s changes.Set
+	_ = s.Add(set("firewall", "@defaults[0]", "input", "REJECT"))
+	if fs := Check(b, model.Overlay(b, &s), Context{Host: "192.168.50.1"}); !has(fs, "lockout-zone") {
+		t.Fatalf("%+v", fs)
+	}
+}
+
+func TestWildcardRejectRuleIsALockout(t *testing.T) {
+	b := parse(t)
+	var s changes.Set
+	_ = s.Add(changes.Change{Op: changes.OpAddSect, Config: "firewall", Section: "blockall", Type: "rule"})
+	_ = s.Add(set("firewall", "blockall", "src", "*"))
+	_ = s.Add(set("firewall", "blockall", "target", "REJECT"))
+	if fs := Check(b, model.Overlay(b, &s), Context{Host: "192.168.50.1"}); !has(fs, "lockout-rule") {
+		t.Fatalf("%+v", fs)
+	}
+}
+
+func TestEnterpriseWifiIsNotMissingAKey(t *testing.T) {
+	b := parse(t)
+	var s changes.Set
+	_ = s.Add(changes.Change{Op: changes.OpAddSect, Config: "wireless", Section: "ent", Type: "wifi-iface"})
+	_ = s.Add(set("wireless", "ent", "encryption", "wpa2"))
+	_ = s.Add(set("wireless", "ent", "auth_server", "192.168.50.10"))
+	if fs := Check(b, model.Overlay(b, &s), Context{}); has(fs, "wifi-no-key") {
+		t.Fatalf("enterprise Wi-Fi flagged as keyless: %+v", fs)
+	}
+}
+
+func TestDisabledZoneIsNotAMultiZoneProblem(t *testing.T) {
+	b := parse(t)
+	var s changes.Set
+	_ = s.Add(changes.Change{Op: changes.OpAddSect, Config: "firewall", Section: "dead", Type: "zone"})
+	_ = s.Add(set("firewall", "dead", "name", "dead"))
+	_ = s.Add(set("firewall", "dead", "enabled", "0"))
+	_ = s.Add(changes.Change{Op: changes.OpAddList, Config: "firewall", Section: "dead", Option: "network", Value: "lan"})
+	if fs := Check(b, model.Overlay(b, &s), Context{}); has(fs, "multi-zone") {
+		t.Fatalf("a disabled zone counted: %+v", fs)
+	}
+}

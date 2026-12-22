@@ -57,7 +57,7 @@ func firewallRefs(after []uci.Config) []Finding {
 	sort.Strings(names)
 	for _, n := range names {
 		if zones[n] > 1 {
-			out = append(out, Finding{Danger, "zone-dup", fmt.Sprintf("two firewall zones are named %q; the firewall will not load", n), false})
+			out = append(out, Finding{Danger, "zone-dup", fmt.Sprintf("two firewall zones are named %q; fw4 ignores the second one, so its networks silently get the first zone's policy", n), false})
 		}
 	}
 	if len(nw.Sections) > 0 {
@@ -74,7 +74,7 @@ func firewallRefs(after []uci.Config) []Finding {
 	}
 	ref := func(what, kind, z string) {
 		if z != "" && z != "*" && zones[z] == 0 {
-			out = append(out, Finding{Danger, "zone-ref", fmt.Sprintf("%s refers to zone %q, which does not exist; the firewall would refuse to load", what, z), false})
+			out = append(out, Finding{Danger, "zone-ref", fmt.Sprintf("%s refers to zone %q as %s, which does not exist; fw4 skips this section", what, z, kind), false})
 		}
 	}
 	for _, s := range fw.Sections {
@@ -128,7 +128,7 @@ func bridgeChecks(after []uci.Config) []Finding {
 		}
 		k := opt(s, "device") + "/" + opt(s, "vlan")
 		if seen[k] {
-			out = append(out, Finding{Danger, "vlan-dup", fmt.Sprintf("VLAN %s is defined twice on %s", opt(s, "vlan"), opt(s, "device")), false})
+			out = append(out, Finding{Warn, "vlan-dup", fmt.Sprintf("VLAN %s is defined twice on %s; netifd merges the entries, so check the port lists", opt(s, "vlan"), opt(s, "device")), false})
 		}
 		seen[k] = true
 		if d := opt(s, "device"); d != "" && !bridges[d] {
@@ -205,8 +205,8 @@ func routeChecks(after []uci.Config) []Finding {
 		if iface != "" && !ifaces[iface] {
 			out = append(out, Finding{Warn, "route-iface", fmt.Sprintf("route to %s uses interface %q, which does not exist", target, iface), false})
 		}
-		if gw != "" && s.Type == "route" && iface != "" {
-			if is, ok := nw.Section(iface); ok {
+		if gw != "" && s.Type == "route" && iface != "" && opt(s, "onlink") != "1" {
+			if is, ok := nw.Section(iface); ok && opt(is, "proto") != "pppoe" && opt(is, "proto") != "ppp" {
 				if p, _, ok := prefix(is); ok {
 					if a, err := netip.ParseAddr(gw); err == nil && !p.Contains(a) {
 						out = append(out, Finding{Warn, "route-gateway", fmt.Sprintf("gateway %s of the route to %s is not inside %s (%s); the route will not install", gw, target, iface, p), false})
@@ -235,7 +235,7 @@ func ruleLockout(before, after []uci.Config, ctx Context) []Finding {
 		}
 		zn := opt(z, "name")
 		for _, r := range fw.Sections {
-			if r.Type != "rule" || opt(r, "src") != zn || opt(r, "dest") != "" || opt(r, "enabled") == "0" {
+			if r.Type != "rule" || (opt(r, "src") != zn && opt(r, "src") != "*") || opt(r, "dest") != "" || opt(r, "enabled") == "0" {
 				continue
 			}
 			if t := opt(r, "target"); t != "REJECT" && t != "DROP" {
