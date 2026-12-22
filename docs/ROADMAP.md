@@ -146,7 +146,7 @@ These need a design decision, so they are not started as patches:
 - [x] T3 Packages empty-index hint
 - [x] T4 Health dropbear instances
 - [x] T5 Sanitize zero-width characters
-- [ ] T6 Postcheck keepalive-aware
+- [x] T6 Postcheck keepalive-aware
 - [ ] T7 Health WireGuard idle peers
 - [x] T8 Stream fallback quoting
 - [ ] T9 Prune plan snapshots

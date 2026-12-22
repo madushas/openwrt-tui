@@ -24,12 +24,19 @@ if command -v nslookup >/dev/null 2>&1; then
 fi
 if command -v wg >/dev/null 2>&1; then
   now=$(date +%s)
-  # One line per interface, using the newest handshake of its peers: an idle
-  # peer must not make a live tunnel look dead (or hide a dead one).
-  wg show all latest-handshakes 2>/dev/null | awk -v now="$now" '
-    function flush() { if (cur != "") printf "wg_%s=%s\n", cur, (best < 0 ? "never" : best) }
-    { if ($1 != cur) { flush(); cur = $1; best = -1 }
-      if ($3 + 0 > 0) { age = now - $3; if (best < 0 || age < best) best = age } }
+  # Only peers with persistent keepalive are expected to keep a handshake
+  # fresh; an idle peer without it is healthy with an old one. One line per
+  # interface, using the newest handshake among those peers, so one idle peer
+  # can neither hide a dead tunnel nor make a live one look dead.
+  wg show all dump 2>/dev/null | awk -v now="$now" '
+    function flush() { if (cur != "" && seen) printf "wg_%s=%s\n", cur, (best < 0 ? "never" : best) }
+    NF == 9 {
+      if ($1 != cur) { flush(); cur = $1; best = -1; seen = 0 }
+      if ($9 + 0 > 0) {
+        seen = 1
+        if ($6 + 0 > 0) { age = now - $6; if (best < 0 || age < best) best = age }
+      }
+    }
     END { flush() }'
 fi
 for p in dnsmasq dropbear uhttpd; do
