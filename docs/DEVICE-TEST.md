@@ -7,7 +7,7 @@ reads. Use a spare router or be ready to reach it by cable.
 2. `owrt-tui probe` and `owrt-tui sample` - the model, release and counters look right.
 3. Open the TUI read-only: visit every screen (Dashboard, Network, Wi-Fi, DHCP, Clients,
    Tasks, Cron, Health, Config, Changes, History, Services, Events, Logs, Packages,
-   Diagnostics). Nothing should show an error toast; resize the window small and large.
+   Diagnostics, VPN, Cellular, Add-ons). Nothing should show an error toast; resize the window small and large.
 4. Health: read each finding. Does each one describe your setup correctly? Mark the intended ones
    with `a`. Check the role line is right (press `R` to pin it if not). Report wrong findings.
 5. Clients: names, signal and (after `sysctl -w net.netfilter.nf_conntrack_acct=1`) traffic.

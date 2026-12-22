@@ -4,7 +4,23 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-No changes yet.
+### Added
+
+- Windows support: on Windows the ssh transport uses plain ssh calls (no
+  shared ControlMaster connection).
+- The theme follows the terminal background (a saved choice still wins).
+- IPv6 route editing and an ip-rule editor on the Network screen.
+- The package detail pane wraps and scrolls (`pgup`/`pgdn`).
+
+### Fixed
+
+- A crontab line using another Unicode whitespace separator no longer panics.
+- WireGuard checks ignore idle peers without keepalive.
+
+### Changed
+
+- `-short` test mode, a committed fuzz corpus, a CI fuzz step, and coverage
+  floors for the safety-critical packages.
 
 ## [0.5.1] - 2026-12-22
 
