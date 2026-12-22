@@ -141,7 +141,7 @@ These need a design decision, so they are not started as patches:
 
 ## Task log
 
-- [ ] T1 Windows ssh refusal
+- [x] T1 Windows ssh refusal
 - [ ] T2 GUIDE role key
 - [ ] T3 Packages empty-index hint
 - [ ] T4 Health dropbear instances
