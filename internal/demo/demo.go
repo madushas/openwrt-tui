@@ -262,7 +262,7 @@ func Router() *transport.Fake {
 		On("ubus call service list", services).
 		On("logread -l", logread).
 		On("apk list --installed", installed).
-		On("apk list --upgradeable", upgradable).
+		On("apk list --upgradable", upgradable).
 		On("apk search", search).
 		On("apk info --all", "wireguard-tools-1.0.20250521-r1 description:\nWireGuard userspace control program (wg)\n").
 		On("apk add --simulate", "(1/2) Installing kmod-wireguard (6.12.74-r1)\n(2/2) Installing wireguard-tools (1.0.20250521-r1)\nOK: 48 MiB in 291 packages\n").
