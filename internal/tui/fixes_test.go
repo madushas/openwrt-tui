@@ -178,3 +178,13 @@ func TestLateScreensHaveNoFakeNumberKey(t *testing.T) {
 		t.Fatalf("History missing from the menu:\n%s", sb)
 	}
 }
+
+func TestEmptyPackageSearchExplainsTheIndex(t *testing.T) {
+	a := newApp(t, true)
+	p := scr(a, "Packages").(*packagesScreen)
+	p.mode, p.query, p.loading, p.list, p.err = "search", "zzz-no-such-package", false, nil, nil
+	v := plain(p.View(100, 20))
+	if !strings.Contains(v, "press U") {
+		t.Fatalf("no hint for an empty list:\n%s", v)
+	}
+}
