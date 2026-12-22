@@ -38,6 +38,9 @@ func (s Store) path(router string) string {
 // Load returns finding ID -> fingerprint. A missing or damaged file is empty.
 func (s Store) Load(router string) map[string]string {
 	m := map[string]string{}
+	if s.Dir == "" {
+		return m
+	}
 	b, err := os.ReadFile(s.path(router))
 	if err == nil {
 		_ = json.Unmarshal(b, &m)
@@ -55,6 +58,7 @@ func (s Store) save(router string, m map[string]string) error {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return err
 	}
+	_ = os.Chmod(s.Dir, 0o700)
 	b, _ := json.MarshalIndent(m, "", "  ")
 	tmp := s.path(router) + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {

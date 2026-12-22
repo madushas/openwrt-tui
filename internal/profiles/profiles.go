@@ -144,6 +144,7 @@ func (s *Store) write(ps []Profile) error {
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
 		return err
 	}
+	_ = os.Chmod(filepath.Dir(s.Path), 0o700)
 	b, err := json.MarshalIndent(ps, "", "  ")
 	if err != nil {
 		return err
