@@ -18,7 +18,7 @@ config wireguard_vpn
 `
 
 func TestParseFactsPhase9(t *testing.T) {
-	out := "##overlay\n##temp\n61000\n73500\n##now\n1790001000\n##wg\nwgok\nvpn\tPUBKEY1\t1790000900\n##lte\n{\"type\":\"lte\",\"rssi\":-70,\"rsrq\":-9,\"rsrp\":-118,\"snr\":1.5}\n"
+	out := "##overlay\n##temp\n61000\n73500\n##now\n1790001000\n##wg\nwgok\nvpn\tPUBKEY1\t1790000900\t25\n##lte\n{\"type\":\"lte\",\"rssi\":-70,\"rsrq\":-9,\"rsrp\":-118,\"snr\":1.5}\n"
 	f := ParseFacts(out)
 	if !f.TempOK || f.TempC != 73.5 {
 		t.Fatalf("temp %v", f.TempC)
@@ -62,7 +62,7 @@ func TestWGStale(t *testing.T) {
 	run := func(at int64, present bool) string {
 		f := base
 		if present {
-			f.Handshakes = []Handshake{{Iface: "vpn", Peer: "PUBKEY1", At: at}, {Iface: "vpn", Peer: "PUBKEY2", At: 0}}
+			f.Handshakes = []Handshake{{Iface: "vpn", Peer: "PUBKEY1", At: at, Keepalive: "25"}, {Iface: "vpn", Peer: "PUBKEY2", At: 0, Keepalive: "25"}}
 		}
 		return ids(Check(Input{Configs: cfgs, Facts: f}))
 	}
@@ -77,6 +77,11 @@ func TestWGStale(t *testing.T) {
 	}
 	if got := run(0, false); got != "" {
 		t.Errorf("interface down: %q", got)
+	}
+	idle := base
+	idle.Handshakes = []Handshake{{Iface: "vpn", Peer: "PUBKEY1", At: 1000, Keepalive: "off"}}
+	if got := ids(Check(Input{Configs: cfgs, Facts: idle})); got != "" {
+		t.Errorf("an idle peer without keepalive must not be flagged: %q", got)
 	}
 	f := base
 	f.WGKnown = false

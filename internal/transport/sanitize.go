@@ -53,6 +53,10 @@ func drop(r rune) bool {
 		return true
 	case r == 0x200e || r == 0x200f || r == 0x061c: // direction marks
 		return true
+	case r == 0x200b || r == 0x2060 || r == 0xfeff: // invisible spaces and joiners
+		return true
+	case r >= 0xe0000 && r <= 0xe007f: // Unicode tags: hidden text
+		return true
 	}
 	return false
 }

@@ -16,6 +16,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/madushakv/owrt-tui/internal/discover"
 )
 
 // Entry is one apply.
@@ -32,8 +34,7 @@ type Entry struct {
 type Store struct{ dir string }
 
 var (
-	idRe   = regexp.MustCompile(`^[a-z0-9-]{4,40}$`)
-	safeRe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+	idRe = regexp.MustCompile(`^[a-z0-9-]{4,40}$`)
 )
 
 // Open prepares the directory for a router. router is any stable name, such
@@ -42,11 +43,7 @@ func Open(root, router string) (*Store, error) {
 	if root == "" {
 		return nil, errors.New("no directory for history")
 	}
-	name := strings.Trim(safeRe.ReplaceAllString(router, "_"), "._")
-	if name == "" {
-		name = "router"
-	}
-	d := filepath.Join(root, "history", name)
+	d := discover.StateDir(root, "history", router)
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return nil, err
 	}

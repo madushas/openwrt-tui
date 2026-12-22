@@ -85,3 +85,19 @@ func TestSaveIsPrivateAndNeverOverwrites(t *testing.T) {
 		t.Fatalf("%v %s", err, q)
 	}
 }
+
+func TestBackupsOfSimilarRoutersStayApart(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
+	a, err := Save(root, "router:1", []byte("x"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Save(root, "router_1", []byte("x"), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(a) == filepath.Dir(b) {
+		t.Fatalf("two routers share %q", filepath.Dir(a))
+	}
+}

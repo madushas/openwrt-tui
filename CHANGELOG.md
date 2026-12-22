@@ -6,6 +6,27 @@ All notable changes to this project are documented here.
 
 No changes yet.
 
+## [0.5.1] - 2026-12-22
+
+### Fixed
+
+- Windows: the ssh transport says it needs Linux, macOS or WSL instead of
+  failing obscurely (it shares one connection through Unix control sockets).
+- Packages: an empty list explains that the apk index may be missing and that
+  `U` updates it.
+- Health: every dropbear instance is checked for password login, and instances
+  that are not running (or set to false/no/disabled) are no longer flagged.
+- Router output is stripped of invisible zero-width and Unicode tag characters
+  (ZWJ/ZWNJ are kept: emoji and Indic names use them).
+- WireGuard checks only judge peers with persistent keepalive, so an idle
+  tunnel is not reported as dead - in Health and in smart confirm.
+- The non-streaming fallback keeps the command whole when it redirects stderr.
+- A plan's configuration snapshot is deleted after confirm or rollback instead
+  of staying in `/tmp` with the Wi-Fi and VPN keys.
+- Two routers whose names sanitize alike (`router:1`, `router_1`) no longer
+  share their history, backup and git-export directories.
+- GUIDE: `R` pins the device role, `r` re-checks.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

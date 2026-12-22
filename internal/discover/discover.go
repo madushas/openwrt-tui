@@ -7,6 +7,8 @@ package discover
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -268,6 +270,41 @@ func ConfigDir() string {
 		return ""
 	}
 	return filepath.Join(d, "owrt-tui")
+}
+
+// ---- local state directories ----
+
+var stateUnsafe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+func legacyStateName(router string) string {
+	n := strings.Trim(stateUnsafe.ReplaceAllString(router, "_"), "._")
+	if n == "" {
+		n = "router"
+	}
+	return n
+}
+
+// StateName turns a router name into a directory name for local state: the
+// readable part plus a short hash, so "router:1" and "router_1" stay apart.
+func StateName(router string) string {
+	sum := sha256.Sum256([]byte(router))
+	return legacyStateName(router) + "-" + hex.EncodeToString(sum[:3])
+}
+
+// StateDir picks the directory root/sub for a router's local state: the
+// unique name, or the older sanitized one when only that exists, so data
+// written by earlier versions keeps working.
+func StateDir(root, sub, router string) string {
+	d := filepath.Join(root, sub, StateName(router))
+	if _, err := os.Stat(d); err == nil {
+		return d
+	}
+	if old := filepath.Join(root, sub, legacyStateName(router)); old != d {
+		if _, err := os.Stat(old); err == nil {
+			return old
+		}
+	}
+	return d
 }
 
 // ---- keys ----

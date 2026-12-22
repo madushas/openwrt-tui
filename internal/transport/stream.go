@@ -21,7 +21,7 @@ func Stream(ctx context.Context, t Transport, cmd string, onLine func(string)) e
 	if s, ok := t.(Streamer); ok {
 		return s.Stream(ctx, cmd, onLine)
 	}
-	res, err := t.Run(ctx, cmd+" 2>&1", nil)
+	res, err := t.Run(ctx, "{ "+cmd+"; } 2>&1", nil)
 	if err != nil {
 		return err
 	}

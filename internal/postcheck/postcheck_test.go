@@ -51,8 +51,9 @@ func TestScriptIsValidShellAndOnlyReads(t *testing.T) {
 	}
 }
 
-// A tunnel with several peers is judged by its newest handshake, and an
-// interface whose name contains underscores survives the parser.
+// A tunnel is judged by the newest handshake among its keepalive peers, an
+// idle peer is ignored, and an interface whose name contains underscores
+// survives the parser.
 func TestScriptAggregatesPeersPerInterface(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("needs a POSIX shell")
@@ -69,7 +70,13 @@ func TestScriptAggregatesPeersPerInterface(t *testing.T) {
 	stub("ping", "exit 0\n")
 	stub("nslookup", "exit 0\n")
 	stub("pidof", "exit 0\n")
-	stub("wg", fmt.Sprintf("echo 'wg_home p1 %d'\necho 'wg_home p2 %d'\necho 'wg_other p3 0'\n", now-100, now-10))
+	// wg show all dump: iface pub psk endpoint allowed handshake rx tx keepalive
+	// (printf, so the field separator is a real tab on every /bin/sh)
+	stub("wg", fmt.Sprintf(
+		"printf 'wg_home\\tpriv\\tpub\\t51820\\toff\\n'\n"+
+			"printf 'wg_home\\tp1\\t(none)\\t(none)\\t10.0.0.2/32\\t%d\\t0\\t0\\t25\\n'\n"+
+			"printf 'wg_home\\tp2\\t(none)\\t(none)\\t10.0.0.3/32\\t%d\\t0\\t0\\t0\\n'\n"+
+			"printf 'wg_other\\tp3\\t(none)\\t(none)\\t(none)\\t0\\t0\\t0\\t25\\n'\n", now-100, now-10))
 	c := exec.Command("sh", "-c", Script)
 	c.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
 	out, err := c.Output()
@@ -81,10 +88,10 @@ func TestScriptAggregatesPeersPerInterface(t *testing.T) {
 		t.Fatalf("%d lines for one interface:\n%s", n, out)
 	}
 	age, err := strconv.Atoi(r["wg_wg_home"])
-	if err != nil || age < 0 || age > 20 {
-		t.Fatalf("newest handshake not used: %q (err %v)", r["wg_wg_home"], err)
+	if err != nil || age < 95 || age > 115 {
+		t.Fatalf("the idle peer's fresh handshake was used: %q (err %v)", r["wg_wg_home"], err)
 	}
 	if r["wg_wg_other"] != "never" {
-		t.Fatalf("a peer that never handshaked = %q", r["wg_wg_other"])
+		t.Fatalf("a keepalive peer that never handshaked = %q", r["wg_wg_other"])
 	}
 }

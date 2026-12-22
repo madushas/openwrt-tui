@@ -88,7 +88,7 @@ whether the Wi-Fi has a password, and only become problems when anyone can join.
 The Health header shows the role the checks assume: router (WAN faces the internet),
 firewall/VPN behind another router, access point only, or Wi-Fi repeater. It is detected from
 the configuration and the WAN address (a private WAN address means another router is
-upstream). Press r to pin a different role; it is stored per router. An access point or
+upstream). Press R to pin a different role (r re-checks); it is stored per router. An access point or
 repeater hides firewall findings; a firewall behind another router treats WAN port forwards as
 notes, since they are only reachable from the upstream network.
 

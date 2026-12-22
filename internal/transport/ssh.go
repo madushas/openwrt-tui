@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -28,6 +29,9 @@ type SSH struct {
 
 // NewSSH prepares an SSH transport. It does not connect yet.
 func NewSSH(target string, batch bool, extra ...string) (*SSH, error) {
+	if runtime.GOOS == "windows" {
+		return nil, errors.New("the ssh transport needs Linux, macOS or WSL: it shares one connection through Unix control sockets")
+	}
 	bin, err := exec.LookPath("ssh")
 	if err != nil {
 		return nil, fmt.Errorf("ssh binary not found in PATH: %w", err)

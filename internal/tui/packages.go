@@ -266,6 +266,18 @@ func (p *packagesScreen) View(w, h int) string {
 	if p.err != nil {
 		b.WriteString("  " + sBad.Render("error: "+p.err.Error()) + "\n")
 	}
+	if !p.loading && p.err == nil && len(p.list) == 0 {
+		// A fresh router has no apk index, so search and upgradable are empty
+		// for a reason the user can act on.
+		msg := "  no packages reported"
+		switch p.mode {
+		case "search":
+			msg = fmt.Sprintf("  no package matches %q - if the index is empty, press U to update it", p.query)
+		case "upgradable":
+			msg = "  nothing to upgrade - if the index is empty, press U to update it"
+		}
+		b.WriteString(sDim.Render(msg) + "\n")
+	}
 	lo, hi := window(len(p.list), p.cur, listH)
 	for i := lo; i < hi; i++ {
 		pk := p.list[i]

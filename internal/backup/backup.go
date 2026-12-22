@@ -14,9 +14,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
+
+	"github.com/madushakv/owrt-tui/internal/discover"
 )
 
 // MaxSize bounds what is accepted from the router.
@@ -72,15 +73,9 @@ func Decode(enc string) ([]byte, error) {
 	return data, nil
 }
 
-var safe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
-
 // Save writes the archive under root/backups/<router>/ and returns its path.
 func Save(root, router string, data []byte, now time.Time) (string, error) {
-	name := strings.Trim(safe.ReplaceAllString(router, "_"), "._")
-	if name == "" {
-		name = "router"
-	}
-	dir := filepath.Join(root, "backups", name)
+	dir := discover.StateDir(root, "backups", router)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
