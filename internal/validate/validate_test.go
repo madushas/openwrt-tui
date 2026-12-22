@@ -1,6 +1,9 @@
 package validate
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidators(t *testing.T) {
 	type tc struct {
@@ -18,7 +21,7 @@ func TestValidators(t *testing.T) {
 		{"Port", Port, []string{"1", "22", "65535"}, []string{"0", "65536", "-1", "http", "22 "}},
 		{"Duration", Duration, []string{"12h", "30m", "1d", "3600", "infinite", "2w"}, []string{"12 h", "h", "-1", "1.5h", "12hours"}},
 		{"SSID", SSID, []string{"Home", "C:\\Trojan Horse\\Virus.exe", "日本"}, []string{"", "a\nb", "a\x1bb", "0123456789012345678901234567890123"}},
-		{"WPAKey", WPAKey, []string{"password1", "correct horse battery staple", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}, []string{"short", "a\nbcdefgh", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg0"}},
+		{"WPAKey", WPAKey, []string{"password1", "correct horse battery staple", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}, []string{"short", "a\nbcdefgh", strings.Repeat("é", 40), "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg0"}},
 		{"Channel", Channel, []string{"auto", "1", "36", "149"}, []string{"0", "300", "x"}},
 		{"UCIName", UCIName, []string{"lease_aabbcc", "host1"}, []string{"has space", "a-b", "a.b", "a;b", ""}},
 		{"OneOf", OneOf("a", "b"), []string{"a", "b"}, []string{"c", "ab", ""}},
