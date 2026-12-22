@@ -144,7 +144,7 @@ These need a design decision, so they are not started as patches:
 - [x] T1 Windows ssh refusal
 - [x] T2 GUIDE role key
 - [x] T3 Packages empty-index hint
-- [ ] T4 Health dropbear instances
+- [x] T4 Health dropbear instances
 - [ ] T5 Sanitize zero-width characters
 - [ ] T6 Postcheck keepalive-aware
 - [ ] T7 Health WireGuard idle peers

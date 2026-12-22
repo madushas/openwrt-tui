@@ -202,3 +202,29 @@ func TestLTESentinelsAreIgnored(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 }
+
+func TestSSHPasswordChecksEveryInstance(t *testing.T) {
+	raw := "package dropbear\n\nconfig dropbear\n\toption Port '22'\n\nconfig dropbear\n\toption Port '2222'\n\toption PasswordAuth 'off'\n\nconfig dropbear\n\toption enable '0'\n\toption PasswordAuth 'on'\n"
+	fs := Check(Input{Configs: parse(t, raw), Facts: Facts{SSHKeys: 1}})
+	n := 0
+	for _, f := range fs {
+		if strings.HasPrefix(f.ID, "ssh-password") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("want only the enabled instance with passwords on, got %d: %v", n, ids(fs))
+	}
+	if f := find(fs, "ssh-password"); f == nil || len(f.Fix) != 2 {
+		t.Fatalf("no fix offered: %+v", f)
+	}
+}
+
+func TestSSHPasswordOffValues(t *testing.T) {
+	for _, v := range []string{"off", "0", "false", "no", "disabled"} {
+		raw := "package dropbear\n\nconfig dropbear\n\toption PasswordAuth '" + v + "'\n"
+		if f := find(Check(Input{Configs: parse(t, raw), Facts: Facts{SSHKeys: 1}}), "ssh-password"); f != nil {
+			t.Errorf("PasswordAuth %q still flagged", v)
+		}
+	}
+}

@@ -395,16 +395,27 @@ func ruleCountry(in Input) []Finding {
 	return out
 }
 
+// offValue reports whether an OpenWrt boolean option is false; config_get_bool
+// accepts 0/off/false/no/disabled (and the true opposites).
+func offValue(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "0", "off", "false", "no", "disabled":
+		return true
+	}
+	return false
+}
+
 func ruleSSH(in Input) []Finding {
 	d, ok := cfg(in, "dropbear")
 	if !ok || in.Facts.SSHKeys < 0 {
 		return nil
 	}
+	var out []Finding
 	for _, s := range d.Sections {
-		if s.Type != "dropbear" || opt(s, "PasswordAuth") == "off" || opt(s, "PasswordAuth") == "0" {
-			continue
+		if s.Type != "dropbear" || offValue(opt(s, "enable")) || offValue(opt(s, "PasswordAuth")) {
+			continue // not running, or passwords are already off
 		}
-		f := Finding{ID: "ssh-password", Sev: Warn, Title: "SSH accepts passwords",
+		f := Finding{ID: "ssh-password:" + s.Ref(), Sev: Warn, Title: "SSH accepts passwords",
 			Detail: "Password logins can be guessed; keys cannot. The dropbear log is a good place to look for attempts."}
 		if in.Facts.SSHKeys > 0 {
 			f.Fix = []changes.Change{
@@ -415,9 +426,9 @@ func ruleSSH(in Input) []Finding {
 		} else {
 			f.Detail += " No authorized keys are installed, so turning passwords off would lock you out; install a key first (the connect wizard can do it)."
 		}
-		return []Finding{f}
+		out = append(out, f)
 	}
-	return nil
+	return out
 }
 
 func ruleOverlay(in Input) []Finding {
