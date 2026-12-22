@@ -14,33 +14,34 @@ import (
 	"time"
 )
 
-// SSH drives the system ssh binary with a ControlMaster so every command reuses
-// one authenticated connection. That keeps the user's ~/.ssh/config, agent,
-// ProxyJump and known_hosts behavior exactly as they already have it.
-//
-// Unix only (ControlMaster sockets). Windows support would use native SSH.
+// SSH drives the system ssh binary. On Unix it uses a ControlMaster so every
+// command reuses one authenticated connection; on Windows (which has no Unix
+// control sockets) each command is its own ssh call. Either way the user's
+// ~/.ssh/config, agent, ProxyJump and known_hosts behavior apply exactly as
+// they already are.
 type SSH struct {
 	Target  string   // host alias or user@host
 	Args    []string // extra ssh args, e.g. -p 2222 -i key
 	Batch   bool     // BatchMode=yes: never prompt (a TUI cannot show prompts)
-	ctlDir  string
+	ctlDir  string   // shared-connection directory; empty on Windows
 	binPath string
 }
 
 // NewSSH prepares an SSH transport. It does not connect yet.
 func NewSSH(target string, batch bool, extra ...string) (*SSH, error) {
-	if runtime.GOOS == "windows" {
-		return nil, errors.New("the ssh transport needs Linux, macOS or WSL: it shares one connection through Unix control sockets")
-	}
 	bin, err := exec.LookPath("ssh")
 	if err != nil {
 		return nil, fmt.Errorf("ssh binary not found in PATH: %w", err)
 	}
-	dir, err := controlDir()
-	if err != nil {
-		return nil, err
+	s := &SSH{Target: target, Args: extra, Batch: batch, binPath: bin}
+	if runtime.GOOS != "windows" { // Windows has no Unix control sockets
+		dir, err := controlDir()
+		if err != nil {
+			return nil, err
+		}
+		s.ctlDir = dir
 	}
-	return &SSH{Target: target, Args: extra, Batch: batch, ctlDir: dir, binPath: bin}, nil
+	return s, nil
 }
 
 // controlDir returns the private directory that holds the shared ssh control
@@ -64,14 +65,19 @@ func controlDir() (string, error) {
 }
 
 func (s *SSH) baseArgs() []string {
-	a := []string{
-		"-o", "ControlMaster=auto",
-		"-o", "ControlPath=" + filepath.Join(s.ctlDir, "%C"),
-		"-o", "ControlPersist=120",
+	var a []string
+	if s.ctlDir != "" {
+		a = append(a,
+			"-o", "ControlMaster=auto",
+			"-o", "ControlPath="+filepath.Join(s.ctlDir, "%C"),
+			"-o", "ControlPersist=120",
+		)
+	}
+	a = append(a,
 		"-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3",
 		"-o", "ConnectTimeout=10",
-	}
+	)
 	if s.Batch {
 		a = append(a, "-o", "BatchMode=yes")
 	}
@@ -114,6 +120,9 @@ func (s *SSH) Run(ctx context.Context, cmd string, stdin io.Reader) (Result, err
 // showed up as intermittent "connection failed:" errors when commands were run
 // back to back.
 func (s *SSH) Close() error {
+	if s.ctlDir == "" {
+		return nil // each command was its own connection; nothing to tear down
+	}
 	defer func() { _ = os.Remove(s.ctlDir) }() // only succeeds when no socket is left
 	if err := exec.Command(s.binPath, append(s.baseArgs(), "-O", "exit", s.Target)...).Run(); err != nil {
 		return nil // no master running, nothing to wait for
