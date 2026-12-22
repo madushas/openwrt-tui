@@ -25,3 +25,22 @@ func TestStreamFallbackReportsNonZeroExit(t *testing.T) {
 		t.Fatalf("output lines lost: %v", got)
 	}
 }
+
+type recordingTransport struct{ cmd string }
+
+func (r *recordingTransport) Run(_ context.Context, cmd string, _ io.Reader) (Result, error) {
+	r.cmd = cmd
+	return Result{}, nil
+}
+func (*recordingTransport) Describe() string { return "rec" }
+func (*recordingTransport) Close() error     { return nil }
+
+// The stderr redirect must apply to the whole command: appending it to a
+// command that ends in a comment would redirect nothing.
+func TestStreamFallbackKeepsTheCommandWhole(t *testing.T) {
+	r := &recordingTransport{}
+	_ = Stream(context.Background(), r, "echo hi # note", func(string) {})
+	if r.cmd != "{ echo hi # note; } 2>&1" {
+		t.Fatalf("command = %q", r.cmd)
+	}
+}

@@ -148,7 +148,7 @@ These need a design decision, so they are not started as patches:
 - [x] T5 Sanitize zero-width characters
 - [ ] T6 Postcheck keepalive-aware
 - [ ] T7 Health WireGuard idle peers
-- [ ] T8 Stream fallback quoting
+- [x] T8 Stream fallback quoting
 - [ ] T9 Prune plan snapshots
 - [ ] T10 Unique per-router directories
 - [ ] Release v0.5.1
