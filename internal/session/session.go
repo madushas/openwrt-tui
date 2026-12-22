@@ -371,14 +371,25 @@ func (s *Session) SetCrontab(ctx context.Context, text string) error {
 
 // ConfigBackup returns the router's configuration archive (sysupgrade -b).
 // It only reads, but the archive holds secrets: the caller must store it
-// privately.
+// privately. The archive is encoded on the router (base64, or hexdump when the
+// router has no base64) so that sanitizing the output cannot damage it.
 func (s *Session) ConfigBackup(ctx context.Context) ([]byte, error) {
-	res, err := s.T.Run(ctx, `umask 077; f=/tmp/owrt-tui-backup.$$.tar.gz; sysupgrade -b "$f" >/dev/null 2>&1 && base64 "$f"; rc=$?; rm -f "$f"; exit $rc`, nil)
+	const cmd = `umask 077; f=/tmp/owrt-tui-backup.$$.tar.gz
+sysupgrade -b "$f" >/dev/null 2>&1 || { rm -f "$f"; echo 'owrt-tui: sysupgrade -b failed' >&2; exit 1; }
+if command -v base64 >/dev/null 2>&1; then echo '##b64'; base64 "$f"
+elif command -v hexdump >/dev/null 2>&1; then echo '##hex'; hexdump -v -e '1/1 "%02x"' "$f"
+else echo 'owrt-tui: neither base64 nor hexdump is installed' >&2; rm -f "$f"; exit 127; fi
+rc=$?; rm -f "$f"; exit $rc`
+	res, err := s.T.Run(ctx, cmd, nil)
 	if err != nil {
 		return nil, err
 	}
 	if res.ExitCode != 0 {
-		return nil, fmt.Errorf("sysupgrade -b failed (exit %d)", res.ExitCode)
+		msg := strings.TrimSpace(res.Stderr)
+		if msg == "" {
+			msg = fmt.Sprintf("exit %d", res.ExitCode)
+		}
+		return nil, fmt.Errorf("reading the configuration backup: %s", msg)
 	}
 	return backup.Decode(res.Stdout)
 }

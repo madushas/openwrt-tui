@@ -457,5 +457,5 @@ func demoBackup() string {
 	_, _ = tw.Write(body)
 	_ = tw.Close()
 	_ = zw.Close()
-	return base64.StdEncoding.EncodeToString(buf.Bytes()) + "\n"
+	return "##b64\n" + base64.StdEncoding.EncodeToString(buf.Bytes()) + "\n"
 }
