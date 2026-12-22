@@ -1,0 +1,2 @@
+go test fuzz v1
+string("##leases\n0 AA\xff 0 0")

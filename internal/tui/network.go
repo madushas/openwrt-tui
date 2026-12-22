@@ -27,11 +27,11 @@ type netScreen struct {
 	subs []*secEditor
 }
 
-var netTabs = []string{"Interfaces", "Bridges", "VLANs", "Routes", "Policies", "Zones", "Forwards", "Rules", "Port fwd"}
+var netTabs = []string{"Interfaces", "Bridges", "VLANs", "Routes", "Policies", "IP rules", "Zones", "Forwards", "Rules", "Port fwd"}
 
 func newNetwork(e *env) *netScreen {
 	n := &netScreen{e: e, loading: true}
-	for _, sp := range []secSpec{bridgeSpec(), vlanSpec(), routeSpec(), policySpec(), zoneSpec(), forwardingSpec(), ruleSpec(), redirectSpec()} {
+	for _, sp := range []secSpec{bridgeSpec(), vlanSpec(), routeSpec(), policySpec(), ipRuleSpec(), zoneSpec(), forwardingSpec(), ruleSpec(), redirectSpec()} {
 		n.subs = append(n.subs, newEditor(e, sp))
 	}
 	return n

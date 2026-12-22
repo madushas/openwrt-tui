@@ -31,7 +31,30 @@ func Run(ctx context.Context, s *session.Session, timeout time.Duration) error {
 var (
 	loadThemeFn = loadTheme
 	saveThemeFn = saveTheme
+	// themeSaved reports whether the user ever picked a theme; then the
+	// terminal background must not override it.
+	themeSaved = func() bool {
+		f := themeFile()
+		if f == "" {
+			return false
+		}
+		_, err := os.Stat(f)
+		return err == nil
+	}
 )
+
+// followBackground switches to the light or dark theme that matches the
+// terminal, unless the user already chose one.
+func followBackground(m tea.BackgroundColorMsg) {
+	if themeSaved() {
+		return
+	}
+	name := "dark"
+	if !m.IsDark() {
+		name = "light"
+	}
+	applyTheme(name)
+}
 
 const (
 	sidebarW = 22
@@ -143,6 +166,8 @@ func (a *App) Init() tea.Cmd {
 	if ac, ok := a.screens[a.active].(activator); ok {
 		cmds = append(cmds, ac.SetActive(true))
 	}
+	// Pick a readable theme for the terminal; a saved choice wins.
+	cmds = append(cmds, tea.RequestBackgroundColor)
 	return tea.Batch(cmds...)
 }
 
@@ -178,6 +203,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case tea.WindowSizeMsg:
 		a.w, a.h = m.Width, m.Height
+		return a, nil
+	case tea.BackgroundColorMsg:
+		followBackground(m)
+		a.theme = curTheme.Name
 		return a, nil
 	case askMsg:
 		a.ask = &m

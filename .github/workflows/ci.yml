@@ -30,6 +30,9 @@ jobs:
       - name: fuzz the parsers
         if: runner.os == 'Linux'
         run: go test ./internal -run '^$' -fuzz FuzzParsers -fuzztime 30s
+      - name: coverage floors
+        if: runner.os == 'Linux'
+        run: scripts/coverage-check.sh
 
   lint:
     runs-on: ubuntu-24.04

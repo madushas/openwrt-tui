@@ -120,3 +120,14 @@ func TestTemplates(t *testing.T) {
 		t.Fatal(c)
 	}
 }
+
+// Fields() splits on any Unicode space, so the command-extraction must too
+// (a vertical tab used to slice at index -1).
+func TestParseHandlesUnicodeFieldSeparators(t *testing.T) {
+	for _, sep := range []string{"\v", "\f", "\u00a0"} {
+		jobs := Parse("0 4 * * *" + sep + "reboot\n")
+		if len(jobs) != 1 || jobs[0].Command != "reboot" {
+			t.Fatalf("separator %q: %+v", sep, jobs)
+		}
+	}
+}

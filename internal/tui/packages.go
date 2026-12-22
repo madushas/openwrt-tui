@@ -15,16 +15,17 @@ import (
 const slowOp = 5 * time.Minute
 
 type packagesScreen struct {
-	e       *env
-	mode    string // installed, upgradable, search
-	list    []pkgmgr.Package
-	cur     int
-	loading bool
-	err     error
-	detail  string
-	input   textinput.Model
-	typing  bool
-	query   string
+	e            *env
+	mode         string // installed, upgradable, search
+	list         []pkgmgr.Package
+	cur          int
+	loading      bool
+	err          error
+	detail       string
+	detailScroll int
+	input        textinput.Model
+	typing       bool
+	query        string
 }
 
 func newPackages(e *env) *packagesScreen {
@@ -36,7 +37,11 @@ func newPackages(e *env) *packagesScreen {
 func (p *packagesScreen) Title() string   { return "Packages" }
 func (p *packagesScreen) Capturing() bool { return p.typing }
 func (p *packagesScreen) Keys() string {
-	return "m installed/upgradable  / search  enter info  + install  - remove  U update index  r reload"
+	k := "m installed/upgradable  / search  enter info  + install  - remove  U update index  r reload"
+	if p.detail != "" {
+		k += "  pgup/pgdn detail"
+	}
+	return k
 }
 
 type pkgListMsg struct {
@@ -86,13 +91,14 @@ func (p *packagesScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			p.cur = clampInt(p.cur, 0, len(p.list)-1)
 		}
 	case pkgTextMsg:
+		p.detailScroll = 0
 		if m.err != nil {
 			p.detail = sBad.Render("error: " + m.err.Error())
 		} else {
 			p.detail = m.text
 		}
 	case pkgPlanMsg:
-		p.detail = m.text
+		p.detail, p.detailScroll = m.text, 0
 		verb := "Install"
 		if m.remove {
 			verb = "Remove"
@@ -112,6 +118,7 @@ func (p *packagesScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			}}
 		}
 	case pkgDoneMsg:
+		p.detailScroll = 0
 		if m.err != nil {
 			p.detail = m.out
 			return p, toastErr(fmt.Errorf("%s failed: %w", m.what, m.err))
@@ -152,6 +159,12 @@ func (p *packagesScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		return p, cmd
 	}
 	switch m.String() {
+	case "pgup":
+		p.detailScroll = max0(p.detailScroll - 8)
+	case "pgdown":
+		if p.detail != "" {
+			p.detailScroll += 8
+		}
 	case "up", "k":
 		p.cur = clampInt(p.cur-1, 0, len(p.list)-1)
 	case "down", "j":
@@ -292,7 +305,28 @@ func (p *packagesScreen) View(w, h int) string {
 		for ; cur < h-detailH; cur++ {
 			b.WriteString("\n")
 		}
-		b.WriteString(sDim.Render(strings.Repeat("─", w)) + "\n" + p.detail)
+		b.WriteString(sDim.Render(strings.Repeat("─", w)) + "\n")
+		// The detail is router text (package info, an error): wrap it and
+		// scroll it instead of clipping it.
+		lines := wrapText(p.detail, max0(w-1))
+		avail := max0(detailH - 1)
+		p.detailScroll = clampInt(p.detailScroll, 0, max0(len(lines)-avail))
+		for _, l := range lines[p.detailScroll:min(len(lines), p.detailScroll+avail)] {
+			b.WriteString(l + "\n")
+		}
 	}
 	return b.String()
+}
+
+// wrapText wraps each line of s to w cells and keeps blank lines.
+func wrapText(s string, w int) []string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if strings.TrimSpace(l) == "" {
+			out = append(out, "")
+			continue
+		}
+		out = append(out, wrap(l, w)...)
+	}
+	return out
 }

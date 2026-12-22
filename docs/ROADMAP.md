@@ -112,15 +112,13 @@ These need a design decision, so they are not started as patches:
 
 - **Windows**: supported since the plain-ssh transport (`ssh.go`): no
   ControlMaster, one ssh call per command, tested by the Windows CI job.
-- **Network**: IPv6 route editing - [MODIFY] `internal/tui/network.go`,
-  `internal/netedit`.
-- **Network**: an ip-rule editor (policy routing outside pbr) - same files.
-- **Theme**: follow the terminal background (`tea.RequestBackgroundColor`) so
-  the light theme also paints a background where the terminal allows it.
-- **Packages**: a wrapping, scrolling detail pane (`internal/tui/packages.go`).
-- **Test infrastructure**: `-short` mode and a 30 s `-fuzz` CI step are done;
-  still open: a committed fuzz corpus and a coverage floor for `changes`,
-  `session` and `transport`.
+- **Network**: done - IPv6 routes are edited in the Routes editor (`route6`),
+  and there is an IP rules editor for netifd's `config rule` sections.
+- **Theme**: done - the terminal background picks dark or light unless a theme
+  was saved (`tea.RequestBackgroundColor`).
+- **Packages**: done - the detail pane wraps and scrolls (pgup/pgdn).
+- **Test infrastructure**: `-short` mode, a 30 s `-fuzz` CI step, a committed
+  fuzz corpus and coverage floors (`scripts/coverage-check.sh`) are done.
 - **Device test**: run `docs/DEVICE-TEST.md` on real hardware (needs the
   router and a lab change); the write path has not been exercised on a device.
 

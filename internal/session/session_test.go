@@ -57,6 +57,9 @@ func newFake() *transport.Fake {
 		On("apk add -- ", "installed\n").
 		On("apk update", "OK\n").
 		On("reboot", "").
+		On("poweroff", "").
+		On("etherwake", "").
+		On("ubus call hostapd.", "").
 		On("touch", "confirmed\n").
 		On(".rolledback", "pending\n")
 }
@@ -276,5 +279,88 @@ func TestSampleReportsFailure(t *testing.T) {
 	s, _ := Connect(context.Background(), f, true)
 	if _, err := s.Sample(context.Background()); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestKickAndWakeBuildValidatedCommands(t *testing.T) {
+	f := newFake()
+	s := connect(t, f, false)
+	ctx := context.Background()
+	if err := s.Kick(ctx, "phy0-ap0", "AA:BB:CC:00:00:01"); err != nil {
+		t.Fatal(err)
+	}
+	k := f.CallsMatching("ubus call hostapd.phy0-ap0")
+	if len(k) != 1 || !strings.Contains(k[0], `"addr":"aa:bb:cc:00:00:01"`) {
+		t.Fatalf("%v", k)
+	}
+	if err := s.Kick(ctx, "phy0-ap0;reboot", "aa:bb:cc:00:00:01"); err == nil {
+		t.Fatal("injection accepted")
+	}
+	if err := s.Wake(ctx, "br-lan", "aa:bb:cc:00:00:01"); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.CallsMatching("etherwake -i br-lan"); len(w) != 1 {
+		t.Fatalf("%v", w)
+	}
+}
+
+func TestInterfaceUpRejectsAnOptionName(t *testing.T) {
+	s := connect(t, newFake(), false)
+	if err := s.InterfaceUp(context.Background(), "-a"); err == nil {
+		t.Fatal("a leading dash was accepted")
+	}
+}
+
+func TestConfirmAndRestoreReachTheRouter(t *testing.T) {
+	f := newFake().On("cp -a", "")
+	s := connect(t, f, false)
+	ctx := context.Background()
+	if err := s.Confirm(ctx, "chg-20260101-000000-abcd"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.CallsMatching(".confirm")) == 0 {
+		t.Fatal("confirm did not run")
+	}
+	if err := s.Restore(ctx, "chg-20260101-000000-abcd"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.CallsMatching("cp -a")) == 0 {
+		t.Fatal("restore did not run")
+	}
+}
+
+func TestPowerActionsAreDetached(t *testing.T) {
+	f := newFake()
+	s := connect(t, f, false)
+	ctx := context.Background()
+	if err := s.Reboot(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if c := f.CallsMatching("(sleep 1; reboot)"); len(c) == 0 {
+		t.Fatalf("reboot not detached: %v", f.Calls)
+	}
+	if err := s.PowerOff(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.CallsMatching("poweroff")) == 0 {
+		t.Fatal("poweroff did not run")
+	}
+}
+
+func TestWGStatusParsesTheDump(t *testing.T) {
+	f := newFake().On("wg show all dump", "wg0\tPRIV\tPUB\t51820\toff\nwg0\tPEER\t(none)\t198.51.100.1:51820\t10.9.0.2/32\t1700000000\t10\t20\t25\n")
+	s := connect(t, f, true)
+	st, err := s.WGStatus(context.Background())
+	if err != nil || len(st) != 1 || len(st[0].Peers) != 1 {
+		t.Fatalf("%v %v", st, err)
+	}
+}
+
+func TestRoutesReturnsTheLiveTable(t *testing.T) {
+	f := newFake().On("ip route show", "default via 192.168.1.1 dev wan\n")
+	s := connect(t, f, true)
+	r, err := s.Routes(context.Background())
+	if err != nil || len(r) != 1 || !strings.Contains(r[0], "default") {
+		t.Fatalf("%v %v", r, err)
 	}
 }
