@@ -145,7 +145,7 @@ These need a design decision, so they are not started as patches:
 - [x] T2 GUIDE role key
 - [x] T3 Packages empty-index hint
 - [x] T4 Health dropbear instances
-- [ ] T5 Sanitize zero-width characters
+- [x] T5 Sanitize zero-width characters
 - [ ] T6 Postcheck keepalive-aware
 - [ ] T7 Health WireGuard idle peers
 - [ ] T8 Stream fallback quoting

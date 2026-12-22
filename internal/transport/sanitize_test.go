@@ -18,6 +18,10 @@ func TestSanitize(t *testing.T) {
 		{"user \u202eevil.txt", "user evil.txt"},         // bidi override
 		{"bad\xffbyte", "bad�byte"},                      // invalid UTF-8
 		{"del\x7fchar\x00nul", "delcharnul"},
+		{"a\u200bb", "ab"},                     // zero-width space
+		{"a\u2060b\ufeffc", "abc"},             // word joiner, BOM
+		{"tag\U000E0041char", "tagchar"},       // Unicode tag: hidden text
+		{"family 👨\u200d👩", "family 👨\u200d👩"}, // ZWJ is legitimate in names
 	}
 	for _, c := range cases {
 		if got := Sanitize(c.in); got != c.want {
