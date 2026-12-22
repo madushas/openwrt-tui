@@ -37,4 +37,5 @@ jobs:
           go-version-file: go.mod
       - uses: golangci/golangci-lint-action@v8
         with:
-          version: v2.5
+          # must be built with a Go at least as new as go.mod's version
+          version: v2.16.0
