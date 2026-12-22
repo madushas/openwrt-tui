@@ -1,4 +1,4 @@
-.PHONY: build test test-short vet fmt lint check vendor-charm release
+.PHONY: build test test-short vet fmt lint check vendor-charm release coverage
 
 build:
 	go build -o bin/owrt-tui ./cmd/owrt-tui
@@ -8,6 +8,9 @@ test:
 
 test-short:
 	go test -short -count=1 ./...
+
+coverage:
+	scripts/coverage-check.sh
 
 lint:
 	golangci-lint run ./...
