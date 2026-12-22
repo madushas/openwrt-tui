@@ -23,13 +23,20 @@ var (
 func PkgName(s string) bool { return len(s) <= 128 && pkgName.MatchString(s) }
 
 // UCIName reports whether s is a safe uci config/section/option identifier.
-func UCIName(s string) bool { return len(s) <= 128 && uciName.MatchString(s) }
+// A leading "-" is refused: names end up as arguments to uci, where "-q" would
+// be read as an option.
+func UCIName(s string) bool {
+	return len(s) <= 128 && !strings.HasPrefix(s, "-") && uciName.MatchString(s)
+}
 
 // Host reports whether s is a safe hostname or IP literal for ping and friends.
 func Host(s string) bool { return len(s) <= 253 && hostName.MatchString(s) }
 
-// Unit reports whether s is a safe init script name.
-func Unit(s string) bool { return len(s) <= 128 && unitName.MatchString(s) }
+// Unit reports whether s is a safe init script name (also used for interface
+// names given to ifup). A leading "-" is refused for the same reason as UCIName.
+func Unit(s string) bool {
+	return len(s) <= 128 && !strings.HasPrefix(s, "-") && unitName.MatchString(s)
+}
 
 // NoControl reports whether s contains no NUL, CR or LF characters.
 func NoControl(s string) bool {
