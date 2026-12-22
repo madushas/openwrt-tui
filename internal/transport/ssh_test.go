@@ -5,6 +5,7 @@ package transport
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -190,5 +191,33 @@ func TestRetryStopsWhenContextEnds(t *testing.T) {
 	_, err := r.Run(ctx, "x", nil)
 	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Fatalf("must not sleep through cancellation: %v after %v", err, time.Since(start))
+	}
+}
+
+// Another local user could create the control-socket directory first; a
+// directory that is not private must be refused, not used.
+func TestControlDirMustBePrivate(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dir := filepath.Join(tmp, fmt.Sprintf("owrt-tui-%d", os.Getuid()))
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSSH("router", true); err == nil {
+		t.Fatal("a world-writable control directory was accepted")
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSSH("router", true); err != nil {
+		t.Fatalf("a private control directory was refused: %v", err)
 	}
 }

@@ -32,11 +32,31 @@ func NewSSH(target string, batch bool, extra ...string) (*SSH, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ssh binary not found in PATH: %w", err)
 	}
-	dir := filepath.Join(os.TempDir(), fmt.Sprintf("owrt-tui-%d", os.Getuid()))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	dir, err := controlDir()
+	if err != nil {
 		return nil, err
 	}
 	return &SSH{Target: target, Args: extra, Batch: batch, ctlDir: dir, binPath: bin}, nil
+}
+
+// controlDir returns the private directory that holds the shared ssh control
+// socket. MkdirAll alone is not enough: it accepts an existing directory
+// whatever its owner and mode, and on a shared machine another user can create
+// this path first. Then they could replace the socket and see or fake every
+// command (including secrets). So the owner and the mode are checked.
+func controlDir() (string, error) {
+	dir := filepath.Join(os.TempDir(), fmt.Sprintf("owrt-tui-%d", os.Getuid()))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	st, err := os.Lstat(dir)
+	if err != nil {
+		return "", err
+	}
+	if !st.IsDir() || !ownedByCurrentUser(st) || !privateToUser(st) {
+		return "", fmt.Errorf("%s must be a directory owned by you and accessible only by you (mode 700); remove it and try again", dir)
+	}
+	return dir, nil
 }
 
 func (s *SSH) baseArgs() []string {
@@ -90,6 +110,7 @@ func (s *SSH) Run(ctx context.Context, cmd string, stdin io.Reader) (Result, err
 // showed up as intermittent "connection failed:" errors when commands were run
 // back to back.
 func (s *SSH) Close() error {
+	defer func() { _ = os.Remove(s.ctlDir) }() // only succeeds when no socket is left
 	if err := exec.Command(s.binPath, append(s.baseArgs(), "-O", "exit", s.Target)...).Run(); err != nil {
 		return nil // no master running, nothing to wait for
 	}
