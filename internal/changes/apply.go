@@ -27,6 +27,14 @@ const (
 // StateDir is where snapshots and markers live on the router (RAM-backed).
 const StateDir = "/tmp/owrt-tui"
 
+// configDir and stateDir are the paths the generated scripts use. They are
+// variables only so tests can run a real script against a temporary directory
+// instead of /etc/config; nothing in the program changes them.
+var (
+	configDir = "/etc/config"
+	stateDir  = StateDir
+)
+
 var idRe = regexp.MustCompile(`^[a-z0-9-]{4,40}$`)
 
 // Plan describes one apply operation.
@@ -72,15 +80,16 @@ func (s *Set) Script(p Plan) (string, error) {
 		}
 	}
 	list := strings.Join(cfgs, " ")
-	d := StateDir + "/" + p.ID
+	d := stateDir + "/" + p.ID
+	q := shq.Quote
 
 	var b strings.Builder
 	b.WriteString("umask 077\n")
-	b.WriteString("D=" + shq.Quote(StateDir) + "\n")
+	b.WriteString("D=" + shq.Quote(stateDir) + "\n")
 	b.WriteString("SNAP=" + shq.Quote(d) + "\n")
 	b.WriteString("mkdir -p \"$SNAP\" || exit 3\n")
 	b.WriteString("chmod 700 \"$SNAP\" || exit 3\n")
-	b.WriteString("cp -a /etc/config/. \"$SNAP\"/ || exit 3\n")
+	b.WriteString("cp -a " + shq.Quote(configDir) + "/. \"$SNAP\"/ || exit 3\n")
 	for _, c := range s.ordered() {
 		if err := c.Validate(); err != nil {
 			return "", err
@@ -88,21 +97,54 @@ func (s *Set) Script(p Plan) (string, error) {
 		_, _ = fmt.Fprintf(&b, "%s || { uci -q revert %s; echo 'owrt-tui: staging failed' >&2; exit 4; }\n", c.Command(), list)
 	}
 	if p.Mode == WithRollback {
-		// The watchdog is a separate file started with nohup so it survives the
-		// ssh session dropping when network settings change.
+		// The watchdog is a separate file started in the background so it
+		// survives the ssh session dropping when network settings change.
+		//
+		// It must not depend on the parent's variables: a quoted heredoc does
+		// not expand them and the child shell does not inherit SNAP, so every
+		// path is written out literally here. The .act directory is an atomic
+		// (mkdir) lock shared with the confirm command: either the user
+		// confirms first and the watchdog keeps the change, or the watchdog
+		// starts restoring first and the confirm is refused.
 		_, _ = fmt.Fprintf(&b, "cat > \"$SNAP.wd.sh\" <<'OWRT_TUI_WD'\n")
+		_, _ = fmt.Fprintf(&b, "echo $$ > %s\n", q(d+".wd.pid"))
 		_, _ = fmt.Fprintf(&b, "sleep %d\n", p.Timeout)
-		b.WriteString("if [ ! -e \"$SNAP.confirm\" ]; then\n")
-		b.WriteString("  cp -a \"$SNAP\"/. /etc/config/ && reload_config\n")
-		b.WriteString("  echo rolled-back > \"$SNAP.rolledback\"\n")
+		_, _ = fmt.Fprintf(&b, "if mkdir %s 2>/dev/null; then\n", q(d+".act"))
+		_, _ = fmt.Fprintf(&b, "  if [ ! -e %s ]; then\n", q(d+".confirm"))
+		_, _ = fmt.Fprintf(&b, "    if cp -a %s/. %s/; then\n", q(d), q(configDir))
+		b.WriteString("      reload_config\n")
+		_, _ = fmt.Fprintf(&b, "      echo rolled-back > %s\n", q(d+".rolledback"))
+		b.WriteString("    else\n")
+		_, _ = fmt.Fprintf(&b, "      echo rollback-failed > %s\n", q(d+".rollback-failed"))
+		b.WriteString("    fi\n")
+		b.WriteString("  fi\n")
+		_, _ = fmt.Fprintf(&b, "  rmdir %s\n", q(d+".act"))
 		b.WriteString("fi\n")
 		b.WriteString("OWRT_TUI_WD\n")
-		b.WriteString("nohup sh \"$SNAP.wd.sh\" </dev/null >/dev/null 2>&1 &\n")
+		// nohup is not on every OpenWrt build; plain background works over ssh
+		// (no tty, so no SIGHUP), and the pid check below is what actually
+		// proves the watchdog is running.
+		b.WriteString("if command -v nohup >/dev/null 2>&1; then\n")
+		b.WriteString("  nohup sh \"$SNAP.wd.sh\" </dev/null >/dev/null 2>&1 &\n")
+		b.WriteString("else\n")
+		b.WriteString("  sh \"$SNAP.wd.sh\" </dev/null >/dev/null 2>&1 &\n")
+		b.WriteString("fi\n")
+		b.WriteString("i=0; while [ ! -s \"$SNAP.wd.pid\" ] && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done\n")
+		b.WriteString("if [ ! -s \"$SNAP.wd.pid\" ] || ! kill -0 \"$(cat \"$SNAP.wd.pid\")\" 2>/dev/null; then\n")
+		_, _ = fmt.Fprintf(&b, "  uci -q revert %s\n", list)
+		b.WriteString("  echo 'owrt-tui: the rollback watchdog did not start; nothing was changed' >&2\n")
+		b.WriteString("  exit 6\n")
+		b.WriteString("fi\n")
 	}
 	_, _ = fmt.Fprintf(&b, "if ! uci commit %s; then\n", list)
 	_, _ = fmt.Fprintf(&b, "  uci -q revert %s\n", list)
 	if p.Mode == WithRollback {
-		b.WriteString("  touch \"$SNAP.confirm\"\n")
+		// commit writes configs one at a time, so a failure can leave a mix of
+		// old and new. Restore the snapshot; only then disarm the watchdog.
+		_, _ = fmt.Fprintf(&b, "  if cp -a %s/. %s/; then\n", q(d), q(configDir))
+		b.WriteString("    reload_config\n")
+		b.WriteString("    touch \"$SNAP.confirm\"\n")
+		b.WriteString("  fi\n")
 	}
 	b.WriteString("  exit 5\n")
 	b.WriteString("fi\n")
@@ -157,18 +199,23 @@ func ConfirmCommand(id string) (string, error) {
 	if !idRe.MatchString(id) {
 		return "", fmt.Errorf("invalid plan id")
 	}
-	base := shq.Quote(StateDir + "/" + id)
-	return fmt.Sprintf("if [ -e %[1]s.rolledback ]; then echo rolledback >&2; exit 1; fi; touch %[1]s.confirm && echo confirmed", base), nil
+	base := shq.Quote(stateDir + "/" + id)
+	// The .act lock is shared with the watchdog: if it holds the lock, the
+	// restore has already started and confirming would be a lie.
+	return fmt.Sprintf("if [ -e %[1]s.rolledback ] || [ -e %[1]s.rollback-failed ]; then echo 'the router already rolled back' >&2; exit 1; fi; "+
+		"if mkdir %[1]s.act 2>/dev/null; then touch %[1]s.confirm; rmdir %[1]s.act; echo confirmed; "+
+		"else echo 'the router is rolling back; too late to confirm' >&2; exit 2; fi", base), nil
 }
 
-// StatusCommand reports "confirmed", "rolledback" or "pending" for a plan.
+// StatusCommand reports "confirmed", "rolledback", "rollback-failed" or
+// "pending" for a plan.
 func StatusCommand(id string) (string, error) {
 	if !idRe.MatchString(id) {
 		return "", fmt.Errorf("invalid plan id")
 	}
-	base := shq.Quote(StateDir + "/" + id)
+	base := shq.Quote(stateDir + "/" + id)
 	// 'path'.suffix is valid shell: a quoted word followed by a bare suffix.
-	return fmt.Sprintf("if [ -e %[1]s.rolledback ]; then echo rolledback; elif [ -e %[1]s.confirm ]; then echo confirmed; else echo pending; fi", base), nil
+	return fmt.Sprintf("if [ -e %[1]s.rollback-failed ]; then echo rollback-failed; elif [ -e %[1]s.rolledback ]; then echo rolledback; elif [ -e %[1]s.confirm ]; then echo confirmed; else echo pending; fi", base), nil
 }
 
 // RestoreCommand copies a snapshot back and reloads (manual undo after apply).
@@ -178,6 +225,6 @@ func RestoreCommand(id string) (string, error) {
 	if !idRe.MatchString(id) {
 		return "", fmt.Errorf("invalid plan id")
 	}
-	d := shq.Quote(StateDir + "/" + id)
-	return fmt.Sprintf("[ -d %[1]s ] && cp -a %[1]s/. /etc/config/ && touch %[1]s.confirm && reload_config && echo restored", d), nil
+	d := shq.Quote(stateDir + "/" + id)
+	return fmt.Sprintf("[ -d %[1]s ] && cp -a %[1]s/. %[2]s/ && touch %[1]s.confirm && reload_config && echo restored", d, shq.Quote(configDir)), nil
 }

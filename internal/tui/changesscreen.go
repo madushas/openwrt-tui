@@ -58,9 +58,11 @@ func (c *changesScreen) Keys() string {
 }
 
 type applyDoneMsg struct {
-	plan changes.Plan
-	err  error
-	base postcheck.Result // health before the change, for smart confirm
+	plan    changes.Plan
+	err     error
+	base    postcheck.Result // health before the change, for smart confirm
+	started time.Time        // when the apply was sent, for the rollback deadline
+	histErr error            // the undo snapshot could not be saved
 }
 type confirmDoneMsg struct {
 	err  error
@@ -171,6 +173,10 @@ func (c *changesScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			c.phase, c.planID = phaseIdle, ""
 			c.note = "the router rolled back to the previous configuration (no confirmation arrived in time)"
 			return c, tea.Batch(toastErr(errors.New(c.note)), func() tea.Msg { return uciChangedMsg{} })
+		case m.status == "rollback-failed":
+			c.phase, c.planID = phaseIdle, ""
+			c.note = "the router could not restore the old configuration; check it over SSH before changing anything else"
+			return c, tea.Batch(toastErr(errors.New(c.note)), func() tea.Msg { return uciChangedMsg{} })
 		case m.status == "confirmed":
 			c.finish("changes confirmed")
 			return c, func() tea.Msg { return uciChangedMsg{} }
@@ -219,20 +225,31 @@ func (c *changesScreen) status() tea.Cmd {
 
 func (c *changesScreen) applied(m applyDoneMsg) (screen, tea.Cmd) {
 	rollback := m.plan.Mode == changes.WithRollback
+	start := m.started
+	if start.IsZero() {
+		start = time.Now()
+	}
 	switch {
 	case m.err == nil && !rollback:
-		c.finish("applied")
-		return c, tea.Batch(toast("changes applied"), func() tea.Msg { return uciChangedMsg{} })
+		note := "applied"
+		if m.histErr != nil {
+			note = "applied, but there is no undo entry: " + m.histErr.Error()
+		}
+		c.finish(note)
+		return c, tea.Batch(toast(note), func() tea.Msg { return uciChangedMsg{} })
 	case m.err == nil:
 		c.phase, c.planID = phasePending, m.plan.ID
-		c.deadline = time.Now().Add(time.Duration(m.plan.Timeout) * time.Second)
+		c.deadline = rollbackDeadline(start, m.plan.Timeout)
 		c.note = ""
+		if m.histErr != nil {
+			c.note = "no undo entry: " + m.histErr.Error()
+		}
 		return c, tea.Batch(c.poll(), c.startSmart(m.base))
 	case rollback && errors.Is(m.err, transport.ErrConn):
 		// Expected when network settings change: the link dropped. The watchdog
 		// on the router decides; keep polling so the user can still confirm.
 		c.phase, c.planID = phasePending, m.plan.ID
-		c.deadline = time.Now().Add(time.Duration(m.plan.Timeout) * time.Second)
+		c.deadline = rollbackDeadline(start, m.plan.Timeout)
 		c.note = "connection dropped during apply; if the new settings work, reconnect and press y before the timer ends"
 		note := c.note
 		cmd := c.startSmart(m.base)
@@ -332,17 +349,20 @@ func (c *changesScreen) apply() (screen, tea.Cmd) {
 		return askMsg{Prompt: prompt, Danger: danger, Yes: func() tea.Cmd {
 			c.phase = phaseApplying
 			smart := c.smart && mode == changes.WithRollback
+			started := time.Now()
 			return c.e.callFor(2*time.Minute, func(ctx context.Context) tea.Msg {
 				var base postcheck.Result
 				if smart {
 					base, _ = c.e.S.PostCheck(ctx) // no baseline just means no automatic confirm
 				}
-				ent := c.e.snapshot(ctx)
+				ent, histErr := c.e.snapshot(ctx)
 				_, err := c.e.S.Apply(ctx, c.e.Staged, plan)
 				if err == nil || errors.Is(err, transport.ErrConn) {
-					c.e.saveEntry(ent)
+					if e := c.e.saveEntry(ent); e != nil {
+						histErr = e
+					}
 				}
-				return applyDoneMsg{plan, err, base}
+				return applyDoneMsg{plan, err, base, started, histErr}
 			})
 		}}
 	}
@@ -356,6 +376,15 @@ func countSev(fs []preflight.Finding, s preflight.Severity) int {
 		}
 	}
 	return n
+}
+
+// rollbackDeadline is when the router's watchdog fires. It counts from when
+// the apply was sent, not when the reply arrived: the watchdog starts on the
+// router before uci commit and reload_config, so using the reply time would
+// overstate the time left (and smart confirm would keep checking past the
+// real deadline).
+func rollbackDeadline(start time.Time, timeout int) time.Time {
+	return start.Add(time.Duration(timeout) * time.Second)
 }
 
 func (c *changesScreen) View(w, h int) string {

@@ -38,14 +38,15 @@ func (e *env) store() *history.Store {
 }
 
 // snapshot captures the pre-change text of every config the staged set
-// touches. Best effort: no snapshot only means the change cannot be undone.
-func (e *env) snapshot(ctx context.Context) *history.Entry {
+// touches. An error means the change cannot be undone from History, which the
+// caller should tell the user about (it still applies the change).
+func (e *env) snapshot(ctx context.Context) (*history.Entry, error) {
 	if e.store() == nil {
-		return nil
+		return nil, errors.New("the history store could not be opened")
 	}
 	cfgs, err := e.S.LoadUCI(ctx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	ent := &history.Entry{
 		ID:      changes.NewPlanID(),
@@ -62,13 +63,17 @@ func (e *env) snapshot(ctx context.Context) *history.Entry {
 			}
 		}
 	}
-	return ent
+	return ent, nil
 }
 
-func (e *env) saveEntry(ent *history.Entry) {
-	if ent != nil && e.store() != nil {
-		_ = e.store().Save(*ent)
+func (e *env) saveEntry(ent *history.Entry) error {
+	if ent == nil {
+		return errors.New("there is no configuration snapshot")
 	}
+	if e.store() == nil {
+		return errors.New("the history store could not be opened")
+	}
+	return e.store().Save(*ent)
 }
 
 // ---- state sync: baseline + git export ----

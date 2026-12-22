@@ -67,11 +67,16 @@ func TestApplyIsRecordedAndRestoreStagesTheUndo(t *testing.T) {
 	if err := a.env.Staged.Add(chgSet("dhcp", sec, "leasetime", "1h", old)); err != nil {
 		t.Fatal(err)
 	}
-	ent := a.env.snapshot(context.Background())
+	ent, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if ent == nil || !strings.Contains(ent.Configs["dhcp"], "leasetime '"+old+"'") {
 		t.Fatalf("snapshot missing the pre-change value: %+v", ent)
 	}
-	a.env.saveEntry(ent)
+	if err := a.env.saveEntry(ent); err != nil {
+		t.Fatal(err)
+	}
 	a.env.Staged.Clear()
 
 	pump(t, a, h.load())
@@ -91,8 +96,14 @@ func TestSnapshotIDsAreUnique(t *testing.T) {
 	withStore(t)
 	a := writeApp(t)
 	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
-	one := a.env.snapshot(context.Background())
-	two := a.env.snapshot(context.Background())
+	one, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if one == nil || two == nil || one.ID == two.ID {
 		t.Fatalf("snapshots in the same second shared an id: %+v %+v", one, two)
 	}
@@ -105,7 +116,13 @@ func TestHistoryFilesArePrivate(t *testing.T) {
 	st := withStore(t)
 	a := writeApp(t)
 	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
-	a.env.saveEntry(a.env.snapshot(context.Background()))
+	ent, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.env.saveEntry(ent); err != nil {
+		t.Fatal(err)
+	}
 	fs, _ := os.ReadDir(st.Dir())
 	if len(fs) == 0 {
 		t.Fatal("nothing saved")

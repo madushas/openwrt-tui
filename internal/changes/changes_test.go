@@ -77,12 +77,12 @@ func TestScriptCommitOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"cp -a /etc/config/.", "uci set 'dhcp.lan.start=50'", "uci commit dhcp", "reload_config"} {
+	for _, want := range []string{"cp -a '/etc/config'/.", "uci set 'dhcp.lan.start=50'", "uci commit dhcp", "reload_config"} {
 		if !strings.Contains(sc, want) {
 			t.Errorf("script missing %q:\n%s", want, sc)
 		}
 	}
-	if strings.Contains(sc, "nohup") {
+	if strings.Contains(sc, "wd.sh") {
 		t.Error("commit-only must not start a watchdog")
 	}
 }
@@ -94,7 +94,7 @@ func TestScriptRollbackOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wd := strings.Index(sc, "nohup")
+	wd := strings.Index(sc, "wd.sh")
 	commit := strings.Index(sc, "uci commit")
 	if wd < 0 || commit < 0 || wd > commit {
 		t.Fatalf("watchdog must start before commit:\n%s", sc)
