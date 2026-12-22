@@ -110,17 +110,17 @@ Release: `CHANGELOG.md`, tag `v0.5.2`.
 
 These need a design decision, so they are not started as patches:
 
-- **Windows**: real support (plain `ssh` calls, no ControlMaster) or an
-  explicit "Unix only" in the docs. Default after T1: decide with a prototype.
+- **Windows**: supported since the plain-ssh transport (`ssh.go`): no
+  ControlMaster, one ssh call per command, tested by the Windows CI job.
 - **Network**: IPv6 route editing - [MODIFY] `internal/tui/network.go`,
   `internal/netedit`.
 - **Network**: an ip-rule editor (policy routing outside pbr) - same files.
 - **Theme**: follow the terminal background (`tea.RequestBackgroundColor`) so
   the light theme also paints a background where the terminal allows it.
 - **Packages**: a wrapping, scrolling detail pane (`internal/tui/packages.go`).
-- **Test infrastructure**: `-short` mode for the 80 s TUI suite, a committed
-  fuzz corpus, a short `-fuzz` job in CI, and a coverage floor for
-  `changes`, `session` and `transport`.
+- **Test infrastructure**: `-short` mode and a 30 s `-fuzz` CI step are done;
+  still open: a committed fuzz corpus and a coverage floor for `changes`,
+  `session` and `transport`.
 - **Device test**: run `docs/DEVICE-TEST.md` on real hardware (needs the
   router and a lab change); the write path has not been exercised on a device.
 
