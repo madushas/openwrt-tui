@@ -16,6 +16,8 @@ func TestValidators(t *testing.T) {
 		{"IPv4", IPv4, []string{"192.168.1.1", "0.0.0.0"}, []string{"192.168.1", "1.2.3.256", "::1", "a.b.c.d", "1.2.3.4 ", "1.2.3.4/24"}},
 		{"Netmask", Netmask, []string{"255.255.255.0", "255.255.0.0", "255.255.255.252"}, []string{"255.0.255.0", "0.0.0.0", "24", "255.255.255.256"}},
 		{"CIDR4", CIDR4, []string{"192.168.1.1/24", "10.0.0.1"}, []string{"192.168.1.1/33", "1.2.3.4/", "::1/64"}},
+		{"CIDR6", CIDR6, []string{"2001:db8::/32", "::1"}, []string{"10.0.0.0/8", "2001:db8::/129", "x"}},
+		{"CIDR", CIDR, []string{"10.0.0.0/8", "2001:db8::/32", "1.2.3.4", "::1"}, []string{"x", "1.2.3.4/33"}},
 		{"MAC", MAC, []string{"aa:bb:cc:dd:ee:ff", "AA:BB:CC:00:11:22"}, []string{"aa-bb-cc-dd-ee-ff", "aa:bb:cc:dd:ee", "gg:bb:cc:dd:ee:ff", "aabbccddeeff"}},
 		{"Hostname", Hostname, []string{"laptop", "my-nas", "a.b.c", "x1"}, []string{"my_nas", "-bad", "bad-", "a b", "a..b", "$(x)", ""}},
 		{"Port", Port, []string{"1", "22", "65535"}, []string{"0", "65536", "-1", "http", "22 "}},

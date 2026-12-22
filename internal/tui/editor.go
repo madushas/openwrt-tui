@@ -47,6 +47,9 @@ type secSpec struct {
 	ListKeys []string
 	// NewName picks the section name for a created section.
 	NewName func(ed *secEditor, f *form) string
+	// NewTypeFor picks the type of a created section from the form; nil means
+	// NewType.
+	NewTypeFor func(f *form) string
 	// Toggle: the option that switches a section off and the value meaning off.
 	ToggleOpt, ToggleOff string
 	// Ordered: the order of sections matters (firewall rules), so K and J move
@@ -430,7 +433,11 @@ func (d *secEditor) stageForm(f *form) tea.Cmd {
 		for _, fl := range f.fields { // a new section gets every field that has a value, defaults included
 			fl.Orig = ""
 		}
-		list = append(list, changes.Change{Op: changes.OpAddSect, Config: d.spec.Cfg, Section: name, Type: d.spec.NewType})
+		typ := d.spec.NewType
+		if d.spec.NewTypeFor != nil {
+			typ = d.spec.NewTypeFor(f)
+		}
+		list = append(list, changes.Change{Op: changes.OpAddSect, Config: d.spec.Cfg, Section: name, Type: typ})
 		list = append(list, listify(f.Changes(d.spec.Cfg, name), d.spec.ListKeys...)...)
 	} else {
 		list = listify(f.Changes(d.spec.Cfg, d.edit.Ref()), d.spec.ListKeys...)

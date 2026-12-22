@@ -112,9 +112,8 @@ These need a design decision, so they are not started as patches:
 
 - **Windows**: supported since the plain-ssh transport (`ssh.go`): no
   ControlMaster, one ssh call per command, tested by the Windows CI job.
-- **Network**: IPv6 route editing - [MODIFY] `internal/tui/network.go`,
-  `internal/netedit`.
-- **Network**: an ip-rule editor (policy routing outside pbr) - same files.
+- **Network**: done - IPv6 routes are edited in the Routes editor (`route6`),
+  and there is an IP rules editor for netifd's `config rule` sections.
 - **Theme**: done - the terminal background picks dark or light unless a theme
   was saved (`tea.RequestBackgroundColor`).
 - **Packages**: done - the detail pane wraps and scrolls (pgup/pgdn).

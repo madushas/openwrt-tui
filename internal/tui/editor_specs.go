@@ -464,31 +464,83 @@ func routeSpec() secSpec {
 			return ""
 		},
 		CanEdit: func(s uci.Section) string {
-			switch {
-			case s.Type == "route6":
-				return "IPv6 routes are edited on the Config screen"
-			case opt(s, "netmask") != "":
+			if opt(s, "netmask") != "" {
 				return "this route uses the old target + netmask form; edit it on the Config screen"
 			}
 			return ""
 		},
 		Fields: func(ed *secEditor, s *uci.Section) []*field {
 			ifc := ""
+			v6 := s != nil && s.Type == "route6"
 			if s != nil {
 				ifc = opt(*s, "interface")
 			} else {
 				ifc = pick(ed.ifaces(), "lan")
 			}
+			tgtHint, gwHint := "CIDR, e.g. 10.5.0.0/16", "the next hop; must be inside the interface's network"
+			var tgtVal, gwVal validate.Func = validate.CIDR4, validate.IPv4
+			switch {
+			case v6:
+				tgtHint, gwHint = "IPv6 CIDR, e.g. 2001:db8:1::/48", "the IPv6 next hop"
+				tgtVal, gwVal = validate.CIDR6, validate.IP
+			case s == nil:
+				tgtHint = "CIDR, IPv4 or IPv6: 10.5.0.0/16 or 2001:db8::/32"
+				tgtVal = validate.CIDR
+			}
 			return []*field{
 				choice("Interface", "interface", ed.ifaces(), ifc, "", ""),
-				req(textf("Target network", "target", s, "CIDR, e.g. 10.5.0.0/16", validate.CIDR4)),
-				textf("Gateway", "gateway", s, "the next hop; must be inside the interface's network", validate.IPv4),
+				req(textf("Target network", "target", s, tgtHint, tgtVal)),
+				textf("Gateway", "gateway", s, gwHint, gwVal),
 				textf("Metric", "metric", s, "optional; lower wins", validate.IntRange(0, 9999)),
 			}
+		},
+		NewTypeFor: func(f *form) string {
+			if strings.Contains(fieldBy(f, "target").Value, ":") {
+				return "route6"
+			}
+			return "route"
 		},
 		NewName: func(ed *secEditor, f *form) string {
 			return ed.uniqueName("route", strings.ReplaceAll(strings.ReplaceAll(fieldBy(f, "target").Value, "/", "_"), ".", "_"))
 		},
+	}
+}
+
+// ---- ip rules ----
+
+var ipTables = []string{"main", "local", "default"}
+
+// ipRuleSpec edits "config rule" sections of /etc/config/network: the
+// policy-routing rules netifd installs with "ip rule". This is separate from
+// pbr, which has its own policies.
+func ipRuleSpec() secSpec {
+	return secSpec{
+		ID: "iprules", Title: "IP rules", Cfg: "network", Types: []string{"rule"}, NewType: "rule",
+		Empty: "No ip rules.",
+		Cols: []col{
+			{"PRIORITY", 8, func(s uci.Section) string { return orDash(opt(s, "priority")) }},
+			{"FROM", 18, func(s uci.Section) string { return orDash(opt(s, "src")) }},
+			{"TO", 18, func(s uci.Section) string { return orDash(opt(s, "dest")) }},
+			{"LOOKUP", 8, func(s uci.Section) string { return orDash(opt(s, "lookup")) }},
+			{"IN", 8, func(s uci.Section) string { return orDash(opt(s, "in")) }},
+		},
+		Fields: func(ed *secEditor, s *uci.Section) []*field {
+			inv := ""
+			if s != nil && (opt(*s, "invert") == "1" || opt(*s, "invert") == "true") {
+				inv = "1"
+			}
+			return []*field{
+				textf("Priority", "priority", s, "optional; lower is checked first", validate.IntRange(0, 32765)),
+				textf("From", "src", s, "source address or network (empty = any)", validate.CIDR),
+				textf("To", "dest", s, "destination address or network (empty = any)", validate.CIDR),
+				choice("Lookup table", "lookup", ipTables, optOr(s, "lookup", "main"), "", ""),
+				textf("In device", "in", s, "optional; incoming interface", validate.Text(15)),
+				textf("Out device", "out", s, "optional; outgoing interface", validate.Text(15)),
+				textf("Mark", "mark", s, "optional; packet mark (e.g. 0x1)", validate.Text(10)),
+				&field{Label: "Invert", Key: "invert", Kind: kBool, Value: inv, Hint: "match everything except the addresses above"},
+			}
+		},
+		NewName: func(ed *secEditor, f *form) string { return ed.uniqueName("rule", "") },
 	}
 }
 

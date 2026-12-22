@@ -72,6 +72,33 @@ func CIDR4(s string) error {
 	return nil
 }
 
+// CIDR6 accepts 2001:db8::/32 as well as a bare IPv6 address.
+func CIDR6(s string) error {
+	if !strings.Contains(s, "/") {
+		a, err := netip.ParseAddr(s)
+		if err != nil || !a.Is6() {
+			return errors.New("not an IPv6 address (example: 2001:db8::1)")
+		}
+		return nil
+	}
+	p, err := netip.ParsePrefix(s)
+	if err != nil || !p.Addr().Is6() {
+		return errors.New("not an IPv6 address with prefix (example: 2001:db8::/32)")
+	}
+	return nil
+}
+
+// CIDR accepts an address with a prefix of either family.
+func CIDR(s string) error {
+	if !strings.Contains(s, "/") {
+		return IP(s)
+	}
+	if _, err := netip.ParsePrefix(s); err != nil {
+		return errors.New("not an address with prefix (example: 10.5.0.0/16 or 2001:db8::/32)")
+	}
+	return nil
+}
+
 var macRe = regexp.MustCompile(`^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$`)
 
 // MAC accepts aa:bb:cc:dd:ee:ff.
