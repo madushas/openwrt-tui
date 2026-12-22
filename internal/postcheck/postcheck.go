@@ -24,10 +24,13 @@ if command -v nslookup >/dev/null 2>&1; then
 fi
 if command -v wg >/dev/null 2>&1; then
   now=$(date +%s)
-  wg show all latest-handshakes 2>/dev/null | while read -r i k t; do
-    [ -n "$i" ] || continue
-    if [ "${t:-0}" -gt 0 ] 2>/dev/null; then echo "wg_$i=$((now - t))"; else echo "wg_$i=never"; fi
-  done
+  # One line per interface, using the newest handshake of its peers: an idle
+  # peer must not make a live tunnel look dead (or hide a dead one).
+  wg show all latest-handshakes 2>/dev/null | awk -v now="$now" '
+    function flush() { if (cur != "") printf "wg_%s=%s\n", cur, (best < 0 ? "never" : best) }
+    { if ($1 != cur) { flush(); cur = $1; best = -1 }
+      if ($3 + 0 > 0) { age = now - $3; if (best < 0 || age < best) best = age } }
+    END { flush() }'
 fi
 for p in dnsmasq dropbear uhttpd; do
   [ -x /etc/init.d/$p ] || continue
@@ -38,7 +41,9 @@ done
 // Result maps a check name to its value.
 type Result map[string]string
 
-var lineRe = regexp.MustCompile(`^([a-z]+(?:_[A-Za-z0-9-]+)?)=([A-Za-z0-9]+)$`)
+// Interface names may contain more than one underscore (wg_wg_home), so the
+// key is everything before the first "=".
+var lineRe = regexp.MustCompile(`^([A-Za-z0-9_-]+)=([A-Za-z0-9]+)$`)
 
 // Parse reads the script's output; unknown or malformed lines are ignored.
 func Parse(out string) Result {
