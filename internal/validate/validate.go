@@ -148,9 +148,11 @@ func WPAKey(s string) error {
 	if hex64.MatchString(s) {
 		return nil
 	}
-	n := utf8.RuneCountInString(s)
+	// hostapd counts bytes, not runes: a 40-rune, 80-byte UTF-8 passphrase
+	// would be accepted here and then rejected by hostapd.
+	n := len(s)
 	if n < 8 || n > 63 {
-		return errors.New("a passphrase needs 8 to 63 characters")
+		return errors.New("a passphrase needs 8 to 63 bytes")
 	}
 	return nil
 }

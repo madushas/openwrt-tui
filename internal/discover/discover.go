@@ -172,15 +172,15 @@ func (h HostEntry) Render() (string, error) {
 		return "", errors.New("host entry values may not be empty or contain whitespace")
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n# added by owrt-tui\nHost %s\n    HostName %s\n", h.Alias, h.HostName)
+	_, _ = fmt.Fprintf(&b, "\n# added by owrt-tui\nHost %s\n    HostName %s\n", h.Alias, h.HostName)
 	if h.User != "" {
-		fmt.Fprintf(&b, "    User %s\n", h.User)
+		_, _ = fmt.Fprintf(&b, "    User %s\n", h.User)
 	}
 	if h.Port != "" {
-		fmt.Fprintf(&b, "    Port %s\n", h.Port)
+		_, _ = fmt.Fprintf(&b, "    Port %s\n", h.Port)
 	}
 	if h.IdentityFile != "" {
-		fmt.Fprintf(&b, "    IdentityFile %s\n", h.IdentityFile)
+		_, _ = fmt.Fprintf(&b, "    IdentityFile %s\n", h.IdentityFile)
 	}
 	return b.String(), nil
 }
@@ -205,7 +205,7 @@ func AppendHost(path string, h HostEntry) error {
 		return err
 	}
 	if _, err := f.WriteString(text); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	return f.Close()
@@ -383,7 +383,7 @@ func ExplicitTarget(s string) (string, error) {
 	if strings.Contains(s, "@") {
 		return NormalizeTarget(s)
 	}
-	if strings.HasPrefix(s, "-") || !(aliasRe.MatchString(s) || net.ParseIP(s) != nil) {
+	if strings.HasPrefix(s, "-") || (!aliasRe.MatchString(s) && net.ParseIP(s) == nil) {
 		return "", fmt.Errorf("%q is not a valid host name, address or ssh Host alias", s)
 	}
 	return s, nil

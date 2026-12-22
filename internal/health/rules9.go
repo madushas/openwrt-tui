@@ -33,6 +33,7 @@ var (
 func ParseLTE(out string) *LTE {
 	l := &LTE{}
 	seen := map[string]bool{}
+	hasRSSI := false
 	for _, m := range reSig.FindAllStringSubmatch(out, -1) {
 		k := strings.ToLower(m[1])
 		if seen[k] {
@@ -40,18 +41,28 @@ func ParseLTE(out string) *LTE {
 		}
 		seen[k] = true
 		v, _ := strconv.ParseFloat(m[2], 64)
+		// Modems report sentinels (0, -32768) when a value is unavailable;
+		// only the 3GPP ranges are real measurements.
 		switch k {
 		case "rsrp":
-			l.RSRP, l.HasRSRP = int(v), true
+			if v >= -140 && v <= -44 {
+				l.RSRP, l.HasRSRP = int(v), true
+			}
 		case "rsrq":
-			l.RSRQ = int(v)
+			if v >= -20 && v <= -3 {
+				l.RSRQ = int(v)
+			}
 		case "rssi":
-			l.RSSI = int(v)
+			if v >= -120 && v <= -20 {
+				l.RSSI, hasRSSI = int(v), true
+			}
 		case "snr":
-			l.SNR, l.HasSNR = v, true
+			if v >= -20 && v <= 40 {
+				l.SNR, l.HasSNR = v, true
+			}
 		}
 	}
-	if !l.HasRSRP && !l.HasSNR && !seen["rssi"] {
+	if !l.HasRSRP && !l.HasSNR && !hasRSSI {
 		return nil
 	}
 	if m := reTech.FindStringSubmatch(out); m != nil {

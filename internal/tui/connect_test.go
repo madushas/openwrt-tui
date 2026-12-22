@@ -15,6 +15,7 @@ import (
 
 	"github.com/madushakv/owrt-tui/internal/demo"
 	"github.com/madushakv/owrt-tui/internal/discover"
+	"github.com/madushakv/owrt-tui/internal/profiles"
 	"github.com/madushakv/owrt-tui/internal/sshcheck"
 	"github.com/madushakv/owrt-tui/internal/transport"
 )
@@ -167,6 +168,27 @@ func TestPickListNeverDialsUntilEnter(t *testing.T) {
 	h.mustContain("Type an address")
 }
 
+// The list can be longer than the terminal; enter connects to the selected
+// entry, so it must always be visible.
+func TestPickListScrollsToTheSelection(t *testing.T) {
+	h := newHarness(t, ConnectOpts{})
+	h.start()
+	c := h.root.c
+	c.cands = nil
+	for i := 0; i < 30; i++ {
+		c.cands = append(c.cands, cand{label: fmt.Sprintf("router-%02d", i), target: fmt.Sprintf("root@192.0.2.%d", i)})
+	}
+	c.cur = 29
+	h.root.h = 20
+	v := h.view()
+	if !strings.Contains(v, "router-29") {
+		t.Fatalf("the selected entry is not visible:\n%s", v)
+	}
+	if strings.Contains(v, "router-00") {
+		t.Fatalf("the list did not scroll:\n%s", v)
+	}
+}
+
 func TestGatewayConnectOffersToSaveHostThenOpensApp(t *testing.T) {
 	h := newHarness(t, ConnectOpts{})
 	h.start()
@@ -243,7 +265,7 @@ func TestRefusedExplainsAndOffersRetry(t *testing.T) {
 	h.start()
 	h.mustContain("connection refused")
 	h.mustContain("dropbear")
-	h.key("w") // the key wizard is for authentication failures only
+	h.key("k") // the key wizard is for authentication failures only
 	if h.root.c.st != stFail {
 		t.Fatal("wizard opened for a non-auth failure")
 	}
@@ -295,7 +317,7 @@ func TestChangedHostKeyOffersNoWayThrough(t *testing.T) {
 	h.mustContain("host key changed")
 	h.mustContain("ssh-keygen -R 192.0.2.1")
 	h.mustContain("known_hosts:7")
-	h.key("y", "w", "r") // none of these may bypass the warning
+	h.key("y", "k", "r") // none of these may bypass the warning
 	if len(h.pinned) != 0 || h.root.app != nil || h.root.c.st == stHostKey || h.root.c.st == stWizKey {
 		t.Fatalf("state=%v pinned=%v", h.root.c.st, h.pinned)
 	}
@@ -318,7 +340,7 @@ func TestAuthFailureLeadsToKeyWizardAndInstall(t *testing.T) {
 	}
 	h.start()
 	h.mustContain("did not accept any of your keys")
-	h.key("w")
+	h.key("k")
 	h.mustContain("id_ed25519_owrt.pub")
 	h.mustContain("Create a new ed25519 key")
 	h.key("enter") // choose the existing key
@@ -345,7 +367,7 @@ func TestInstallFailureExplainsWhy(t *testing.T) {
 	}
 	h.next = func(string, []string) transport.Transport { return errTransport{"Permission denied (publickey)."} }
 	h.start()
-	h.key("w", "enter", "enter")
+	h.key("k", "enter", "enter")
 	h.send(installDoneMsg{errors.New("exit status 255")})
 	h.mustContain("no root password")
 }
@@ -357,7 +379,7 @@ func TestStillDeniedAfterInstallMentionsSSHAdd(t *testing.T) {
 	}
 	h.next = func(string, []string) transport.Transport { return errTransport{"Permission denied (publickey)."} }
 	h.start()
-	h.key("w", "enter", "enter")
+	h.key("k", "enter", "enter")
 	h.send(installDoneMsg{nil})
 	h.mustContain("ssh-add /k/id_ed25519_x")
 }
@@ -448,5 +470,30 @@ func TestConnectScreenFitsSmallTerminals(t *testing.T) {
 		if n := len(strings.Split(h.view(), "\n")); n != sz[1] {
 			t.Errorf("%dx%d: %d lines", sz[0], sz[1], n)
 		}
+	}
+}
+
+func TestSavedRoutersAreListedFirstAndUseTheirKeyAndPort(t *testing.T) {
+	h := newHarness(t, ConnectOpts{})
+	h.sys.Profiles = func() []profiles.Profile {
+		return []profiles.Profile{{Name: "office", Target: "root@192.0.2.9", Identity: "/keys/office", Port: "2222", Note: "second floor"}}
+	}
+	h.sys.Recent = func() []string { return []string{"root@192.0.2.9", "root@192.0.2.50"} }
+	h.start()
+	h.mustContain("office")
+	h.mustContain("saved router: root@192.0.2.9")
+	if strings.Count(h.view(), "root@192.0.2.9") != 1 {
+		t.Errorf("a saved router must not be listed again as 'last used':\n%s", h.view())
+	}
+	if len(h.dials) != 0 {
+		t.Fatal("dialled before enter")
+	}
+	h.key("enter") // the first entry is the saved router
+	if len(h.dials) == 0 || h.dials[0].target != "root@192.0.2.9" {
+		t.Fatalf("dials: %+v", h.dials)
+	}
+	got := strings.Join(h.dials[0].extra, " ")
+	if !strings.Contains(got, "-p 2222") || !strings.Contains(got, "-i /keys/office") {
+		t.Errorf("profile port/key not used: %q", got)
 	}
 }

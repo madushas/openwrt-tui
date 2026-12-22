@@ -8,7 +8,7 @@ import (
 // Script collects the runtime facts. Read-only.
 const Script = `echo "##overlay"; df -k /overlay 2>/dev/null | tail -n 1
 echo "##release"; ( . /etc/openwrt_release 2>/dev/null; echo "$DISTRIB_RELEASE" )
-echo "##sshkeys"; if [ -r /etc/dropbear/authorized_keys ]; then grep -c -E '^(ssh-|ecdsa-|sk-)' /etc/dropbear/authorized_keys; else echo 0; fi
+echo "##sshkeys"; if [ -r /etc/dropbear/authorized_keys ]; then grep -c -v -E '^[[:space:]]*(#|$)' /etc/dropbear/authorized_keys; else echo 0; fi
 echo "##cron"; crontab -l 2>/dev/null
 echo "##temp"; cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null
 echo "##now"; date +%s

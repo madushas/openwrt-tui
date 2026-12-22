@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -21,12 +22,25 @@ import (
 // MaxSize bounds what is accepted from the router.
 const MaxSize = 20 << 20
 
-// Decode turns the router's base64 output into the archive and checks that it
-// is a gzip'd tar that holds /etc/config.
-func Decode(b64 string) ([]byte, error) {
-	data, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(b64), ""))
-	if err != nil {
-		return nil, fmt.Errorf("the router's backup is not valid base64: %w", err)
+// Decode turns the router's encoded output into the archive and checks that it
+// is a gzip'd tar that holds /etc/config. The output starts with "##b64" or
+// "##hex", because the router may not have base64 but usually has hexdump.
+func Decode(enc string) ([]byte, error) {
+	var data []byte
+	var err error
+	switch {
+	case strings.HasPrefix(enc, "##b64\n"):
+		data, err = base64.StdEncoding.DecodeString(strings.Join(strings.Fields(enc[len("##b64\n"):]), ""))
+		if err != nil {
+			return nil, fmt.Errorf("the router's backup is not valid base64: %w", err)
+		}
+	case strings.HasPrefix(enc, "##hex\n"):
+		data, err = hex.DecodeString(strings.Join(strings.Fields(enc[len("##hex\n"):]), ""))
+		if err != nil {
+			return nil, fmt.Errorf("the router's backup is not valid hex: %w", err)
+		}
+	default:
+		return nil, errors.New("the router sent no backup data")
 	}
 	if len(data) == 0 || len(data) > MaxSize {
 		return nil, fmt.Errorf("backup has an unexpected size (%d bytes)", len(data))
@@ -77,8 +91,8 @@ func Save(root, router string, data []byte, now time.Time) (string, error) {
 		return "", err
 	}
 	if _, err := f.Write(data); err != nil {
-		f.Close()
-		os.Remove(p)
+		_ = f.Close()
+		_ = os.Remove(p)
 		return "", err
 	}
 	return p, f.Close()

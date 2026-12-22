@@ -73,7 +73,7 @@ func TestHealthMarkAsIntendedHidesAndIsReversible(t *testing.T) {
 		}
 	}
 	// it survives a re-check (persisted), and is listed under A
-	press(t, a, "g")
+	press(t, a, "r")
 	a.Update(h.load()())
 	if len(h.done) != 1 {
 		t.Fatalf("accepted state lost on re-check: %d", len(h.done))
@@ -101,7 +101,7 @@ func TestHealthRoleCyclesAndPersists(t *testing.T) {
 	if h.pinned != "" || !strings.Contains(view(a), "role:") {
 		t.Fatalf("role not shown:\n%s", view(a))
 	}
-	press(t, a, "r")
+	press(t, a, "R")
 	a.Update(h.load()())
 	if h.pinned != health.RoleRouter || h.role != health.RoleRouter {
 		t.Fatalf("pinned %q applied %q", h.pinned, h.role)
@@ -109,11 +109,11 @@ func TestHealthRoleCyclesAndPersists(t *testing.T) {
 	if health.LoadRole(dir, h.e.S.Host()) != health.RoleRouter {
 		t.Fatal("not persisted")
 	}
-	press(t, a, "r")
+	press(t, a, "R")
 	a.Update(h.load()())
-	press(t, a, "r")
+	press(t, a, "R")
 	a.Update(h.load()())
-	press(t, a, "r")
+	press(t, a, "R")
 	a.Update(h.load()())
 	if h.pinned != health.RoleAP { // router, behind, cellular, ap
 		t.Fatalf("cycle wrong: %q", h.pinned)

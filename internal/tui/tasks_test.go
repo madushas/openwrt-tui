@@ -29,7 +29,10 @@ func TestGuestWizardStagesAndNeverShowsOrStoresThePassword(t *testing.T) {
 	if v := view(a); strings.Contains(v, "very-secret-pass") {
 		t.Fatalf("password on the changes screen:\n%s", v)
 	}
-	ent := a.env.snapshot(a.env.ctx)
+	ent, err := a.env.snapshot(a.env.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, l := range ent.Summary {
 		if strings.Contains(l, "very-secret-pass") {
 			t.Fatalf("password in history summary: %s", l)

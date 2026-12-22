@@ -88,7 +88,7 @@ func (d *secEditor) Keys() string {
 	if d.spec.Ordered {
 		k += "  K/J move up/down"
 	}
-	return k + "  g reload"
+	return k + "  r reload"
 }
 
 func (d *secEditor) Init() tea.Cmd { return d.load() }
@@ -111,6 +111,15 @@ func (d *secEditor) config() uci.Config {
 		}
 	}
 	return uci.Config{}
+}
+
+func (d *secEditor) hasConfig(name string) bool {
+	for _, c := range d.all {
+		if c.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *secEditor) rows() []uci.Section {
@@ -212,7 +221,11 @@ func (d *secEditor) key(k string) (screen, tea.Cmd) {
 		d.cur = clampInt(d.cur-1, 0, len(rows)-1)
 	case "down", "j":
 		d.cur = clampInt(d.cur+1, 0, len(rows)-1)
-	case "g":
+	case "g", "home":
+		d.cur = 0
+	case "G", "end":
+		d.cur = clampInt(len(rows)-1, 0, len(rows)-1)
+	case "r":
 		d.loading = true
 		d.e.invalidate()
 		return d, d.load()
@@ -354,7 +367,7 @@ func (d *secEditor) stage(list []changes.Change, warn []string) tea.Cmd {
 			return toastErr(err)
 		}
 	}
-	msg := "staged; review and apply on the Changes screen (c)"
+	msg := "staged; review and apply on the Changes screen (0)"
 	if len(warn) > 0 {
 		msg += ". Note: " + strings.Join(warn, "; ")
 	}
@@ -474,7 +487,7 @@ func (d *secEditor) View(w, h int) string {
 		var hd strings.Builder
 		hd.WriteString("  ")
 		for _, c := range d.spec.Cols {
-			hd.WriteString(fmt.Sprintf("%-*s ", c.W, c.Head))
+			_, _ = fmt.Fprintf(&hd, "%-*s ", c.W, c.Head)
 		}
 		b.WriteString(sDim.Render(clip(hd.String(), w)) + "\n")
 		reserve := 1
@@ -490,7 +503,7 @@ func (d *secEditor) View(w, h int) string {
 			var ln strings.Builder
 			ln.WriteString("  ")
 			for _, c := range d.spec.Cols {
-				ln.WriteString(fmt.Sprintf("%-*s ", c.W, clip(c.Get(s), c.W)))
+				_, _ = fmt.Fprintf(&ln, "%-*s ", c.W, clip(c.Get(s), c.W))
 			}
 			line := ln.String()
 			if d.spec.ToggleOpt != "" && opt(s, d.spec.ToggleOpt) == d.spec.ToggleOff {

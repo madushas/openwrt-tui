@@ -41,7 +41,7 @@ type Root struct {
 // Close releases the ssh connection.
 func (r *Root) Close() {
 	if r.t != nil {
-		r.t.Close()
+		_ = r.t.Close()
 		r.t = nil
 	}
 	if r.c != nil {
@@ -83,6 +83,14 @@ func (r *Root) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return r, tea.Quit
 			}
 		}
+	case tea.PasteMsg:
+		// The Connect address field is a textinput: give it the real message.
+		if r.c.Capturing() {
+			var cmd tea.Cmd
+			r.c.input, cmd = r.c.input.Update(m)
+			return r, cmd
+		}
+		return r, nil
 	}
 	return r, r.c.Update(msg)
 }

@@ -181,7 +181,7 @@ func (l *logsScreen) Commands() []paletteItem {
 	return []paletteItem{
 		setLevel(0), setLevel(1), setLevel(2),
 		item(l, "Logs: follow live / stop following", "f", "f"),
-		item(l, "Logs: reload", "g", "g"),
+		item(l, "Logs: reload", "r", "r"),
 		{Title: "Logs: clear text filter", Hint: "/", Run: func() tea.Cmd {
 			l.filter.Contains = ""
 			l.input.SetValue("")
@@ -193,9 +193,9 @@ func (l *logsScreen) Commands() []paletteItem {
 
 func (p *packagesScreen) Commands() []paletteItem {
 	return []paletteItem{
-		item(p, "Packages: show installed", "i", "i"),
-		item(p, "Packages: show upgradable", "u", "u"),
+		item(p, "Packages: switch installed/upgradable", "m", "m"),
 		item(p, "Packages: search...", "/", "/"),
+		item(p, "Packages: reload list", "r", "r"),
 		item(p, "Packages: update package index", "U", "U"),
 	}
 }
@@ -208,8 +208,20 @@ func (c *changesScreen) Commands() []paletteItem {
 	}
 }
 
+func (v *vpnScreen) Commands() []paletteItem {
+	return []paletteItem{item(v, "VPN: reload status", "r", "r")}
+}
+
+func (c *cellularScreen) Commands() []paletteItem {
+	return []paletteItem{
+		item(c, "Cellular: reload status", "r", "r"),
+		item(c, "Cellular: reconnect selected interface", "R", "R"),
+	}
+}
+
 func (d *diagScreen) Commands() []paletteItem {
 	return []paletteItem{
+		item(d, "Diagnostics: full network check", "a", "a"),
 		item(d, "Diagnostics: ping", "p", "p"),
 		item(d, "Diagnostics: traceroute", "t", "t"),
 		item(d, "Diagnostics: nslookup", "n", "n"),

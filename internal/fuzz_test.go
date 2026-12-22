@@ -28,14 +28,14 @@ func FuzzParsers(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		uci.ParseExport(s)
+		_, _ = uci.ParseExport(s)
 		clients.ParseRaw(s)
 		logs.ParseLine(s)
 		health.ParseFacts(s)
 		health.ParseLTE(s)
 		traffic.Parse(s, time.Unix(0, 0))
 		events.Build([]logs.Entry{logs.ParseLine(s), {Proc: "hostapd", Msg: s}, {Proc: "dropbear", Msg: s}, {Proc: "netifd", Msg: s}}, nil)
-		metrics.Parse(s)
+		_, _ = metrics.Parse(s)
 		cron.Parse(s)
 		wificaps.Parse(s)
 		postcheck.Parse(s)

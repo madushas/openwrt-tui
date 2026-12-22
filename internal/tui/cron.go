@@ -29,7 +29,7 @@ func (c *cronScreen) Keys() string {
 	if c.form != nil {
 		return "enter edit  s save  esc cancel"
 	}
-	return "t switch off/on  d delete  a add a job  g reload"
+	return "t switch off/on  n new job  d delete  r reload"
 }
 
 type cronMsg struct {
@@ -78,7 +78,11 @@ func (c *cronScreen) key(k string) (screen, tea.Cmd) {
 		c.cur = clampInt(c.cur-1, 0, len(c.jobs)-1)
 	case "down", "j":
 		c.cur = clampInt(c.cur+1, 0, len(c.jobs)-1)
-	case "g":
+	case "g", "home":
+		c.cur = 0
+	case "G", "end":
+		c.cur = clampInt(len(c.jobs)-1, 0, len(c.jobs)-1)
+	case "r":
 		c.loading = true
 		return c, c.load()
 	case "t", "d":
@@ -90,11 +94,19 @@ func (c *cronScreen) key(k string) (screen, tea.Cmd) {
 		}
 		j := c.jobs[c.cur]
 		if k == "t" {
-			nt, err := cron.Toggle(c.text, j.Line)
-			if err != nil {
-				return c, toastErr(err)
+			next := "off"
+			if j.Off {
+				next = "on"
 			}
-			return c, c.e.writeCron(nt, "job switched")
+			return c, func() tea.Msg {
+				return askMsg{Prompt: fmt.Sprintf("Switch the job '%s %s' %s?", j.Schedule, clip(j.Command, 40), next), Yes: func() tea.Cmd {
+					nt, err := cron.Toggle(c.text, j.Line)
+					if err != nil {
+						return toastErr(err)
+					}
+					return c.e.writeCron(nt, "job switched")
+				}}
+			}
 		}
 		return c, func() tea.Msg {
 			return askMsg{Prompt: fmt.Sprintf("Delete the job '%s %s'?", j.Schedule, clip(j.Command, 50)), Danger: true, Yes: func() tea.Cmd {
@@ -105,7 +117,7 @@ func (c *cronScreen) key(k string) (screen, tea.Cmd) {
 				return c.e.writeCron(nt, "job deleted")
 			}}
 		}
-	case "a":
+	case "n":
 		if t := c.readOnly(); t != nil {
 			return c, t
 		}

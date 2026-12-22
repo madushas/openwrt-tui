@@ -37,7 +37,7 @@ func detectASCII() bool {
 	for _, k := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
 		if v := os.Getenv(k); v != "" {
 			u := strings.ToUpper(v)
-			return !(strings.Contains(u, "UTF-8") || strings.Contains(u, "UTF8"))
+			return !strings.Contains(u, "UTF-8") && !strings.Contains(u, "UTF8")
 		}
 	}
 	return false // unknown: assume a modern terminal
@@ -50,7 +50,7 @@ var asciiRepl = strings.NewReplacer(
 	"✓", "v", "✗", "x", "✔", "v", "✘", "x", "★", "*", "↑", "^", "↓", "v", "▲", "^", "▼", "v",
 	"❚", "|", "▏", "|", "±", "+", "°", "o", "–", "-", "—", "-", "‘", "'", "’", "'", "“", `"`, "”", `"`,
 	"█", "#", "▇", "#", "▆", "=", "▅", "=", "▄", "-", "▃", "-", "▂", ".", "▁", "_", "░", ".", "▒", ":", "▓", "#",
-	"→", ">", "←", "<", "↦", ">", "↺", "<",
+	"→", ">", "←", "<", "↦", ">", "↺", "<", "‹", "<", "›", ">",
 )
 
 // finish applies the ASCII fallback to a rendered frame. Layout is unchanged:

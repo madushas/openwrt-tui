@@ -99,34 +99,32 @@ func opt(s uci.Section, k string) string {
 func isIP(s string) bool { _, err := netip.ParseAddr(s); return err == nil }
 
 // prefix returns an interface's IPv4 network and the router's address in it.
+// It reads ipaddr first, then the modern addresses list, and takes the first
+// IPv4 value it understands.
 func prefix(s uci.Section) (netip.Prefix, netip.Addr, bool) {
-	a := strings.Fields(opt(s, "ipaddr"))
-	if len(a) == 0 {
-		return netip.Prefix{}, netip.Addr{}, false
-	}
-	addr := a[0]
-	if strings.Contains(addr, "/") {
-		p, err := netip.ParsePrefix(addr)
-		if err != nil {
-			return netip.Prefix{}, netip.Addr{}, false
+	toks := append(strings.Fields(opt(s, "ipaddr")), strings.Fields(opt(s, "addresses"))...)
+	for _, tok := range toks {
+		if strings.Contains(tok, "/") {
+			if p, err := netip.ParsePrefix(tok); err == nil && p.Addr().Is4() {
+				return p.Masked(), p.Addr(), true
+			}
+			continue
 		}
-		return p.Masked(), p.Addr(), true
-	}
-	ip, err := netip.ParseAddr(addr)
-	if err != nil || !ip.Is4() {
-		return netip.Prefix{}, netip.Addr{}, false
-	}
-	bits := 24
-	if m := opt(s, "netmask"); m != "" {
-		if mb, ok := maskBits(m); ok {
-			bits = mb
+		ip, err := netip.ParseAddr(tok)
+		if err != nil || !ip.Is4() {
+			continue
+		}
+		bits := 24
+		if m := opt(s, "netmask"); m != "" {
+			if mb, ok := maskBits(m); ok {
+				bits = mb
+			}
+		}
+		if p, err := ip.Prefix(bits); err == nil {
+			return p, ip, true
 		}
 	}
-	p, err := ip.Prefix(bits)
-	if err != nil {
-		return netip.Prefix{}, netip.Addr{}, false
-	}
-	return p, ip, true
+	return netip.Prefix{}, netip.Addr{}, false
 }
 
 func maskBits(m string) (int, bool) {
@@ -177,7 +175,7 @@ func lockout(before, after []uci.Config, ctx Context) []Finding {
 			out = append(out, Finding{Danger, "lockout-iface", fmt.Sprintf("deletes interface %q, which this session probably uses", b.Name), true})
 			continue
 		}
-		for _, k := range []string{"proto", "ipaddr", "netmask", "device", "disabled"} {
+		for _, k := range []string{"proto", "ipaddr", "addresses", "netmask", "ifname", "device", "disabled"} {
 			if opt(b, k) != opt(a, k) {
 				out = append(out, Finding{Danger, "lockout-iface", fmt.Sprintf("changes %s of interface %q (%s -> %s); this session probably uses it", k, b.Name, orNone(opt(b, k)), orNone(opt(a, k))), true})
 			}
@@ -206,8 +204,12 @@ func lockout(before, after []uci.Config, ctx Context) []Finding {
 		azone, aok := zoneOf(az, b.Name)
 		if bok && !aok {
 			out = append(out, Finding{Danger, "lockout-zone", fmt.Sprintf("removes %q from its firewall zone", b.Name), true})
-		} else if bok && aok && opt(bzone, "input") != opt(azone, "input") && opt(azone, "input") != "ACCEPT" {
-			out = append(out, Finding{Danger, "lockout-zone", fmt.Sprintf("zone %q would stop accepting input (%s); SSH and the web UI would be blocked", opt(azone, "name"), orNone(opt(azone, "input"))), true})
+		} else if bok && aok {
+			// Zones inherit defaults.input, so compare what fw4 applies.
+			bi, ai := zoneInput(bz, bzone), zoneInput(az, azone)
+			if bi != ai && !strings.EqualFold(ai, "ACCEPT") {
+				out = append(out, Finding{Danger, "lockout-zone", fmt.Sprintf("zone %q would stop accepting input (%s -> %s); SSH and the web UI would be blocked", opt(azone, "name"), bi, ai), true})
+			}
 		}
 	}
 	return out
@@ -218,16 +220,29 @@ func zoneOf(fw uci.Config, iface string) (uci.Section, bool) {
 		if z.Type != "zone" {
 			continue
 		}
-		o, _ := z.Option("network")
-		for _, n := range o.Values {
-			for _, f := range strings.Fields(n) {
-				if f == iface {
-					return z, true
-				}
+		for _, n := range fields(z, "network") {
+			if n == iface {
+				return z, true
 			}
 		}
 	}
 	return uci.Section{}, false
+}
+
+// zoneInput is the input policy fw4 applies to a zone: its own option, else
+// firewall.defaults.input, else "drop" (fw4.uc parse_zone/parse_defaults).
+func zoneInput(fw uci.Config, z uci.Section) string {
+	if o, ok := z.Option("input"); ok {
+		return o.Value()
+	}
+	for _, s := range fw.Sections {
+		if s.Type == "defaults" {
+			if o, ok := s.Option("input"); ok {
+				return o.Value()
+			}
+		}
+	}
+	return "drop"
 }
 
 func orNone(s string) string {
@@ -323,13 +338,18 @@ func dhcpChecks(after []uci.Config) []Finding {
 
 func ports(after []uci.Config) []Finding {
 	var out []Finding
-	ssh := ""
+	var ssh []string
 	for _, s := range cfg(after, "dropbear").Sections {
-		if p := opt(s, "Port"); p != "" && opt(s, "enable") != "0" {
-			ssh = p
+		if s.Type != "dropbear" || opt(s, "enable") == "0" {
+			continue
 		}
+		p := opt(s, "Port")
+		if p == "" {
+			p = "22" // dropbear's default
+		}
+		ssh = append(ssh, p)
 	}
-	if ssh == "" {
+	if len(ssh) == 0 {
 		return nil
 	}
 	for _, s := range cfg(after, "uhttpd").Sections {
@@ -337,8 +357,12 @@ func ports(after []uci.Config) []Finding {
 			o, _ := s.Option(k)
 			for _, v := range o.Values {
 				for _, l := range strings.Fields(v) {
-					if i := strings.LastIndex(l, ":"); i >= 0 && l[i+1:] == ssh {
-						out = append(out, Finding{Warn, "port-conflict", fmt.Sprintf("SSH and the web server both listen on port %s", ssh), false})
+					if i := strings.LastIndex(l, ":"); i >= 0 {
+						for _, p := range ssh {
+							if l[i+1:] == p {
+								out = append(out, Finding{Warn, "port-conflict", fmt.Sprintf("SSH and the web server both listen on port %s", p), false})
+							}
+						}
 					}
 				}
 			}
@@ -357,6 +381,11 @@ func wifiKeys(after []uci.Config) []Finding {
 		if enc == "" || enc == "none" || strings.HasPrefix(enc, "owe") || strings.Contains(enc, "wpa") && strings.Contains(enc, "eap") {
 			continue
 		}
+		// Enterprise (radius) and per-client PSK setups are valid without a
+		// plaintext key.
+		if opt(s, "auth_server") != "" || opt(s, "auth_secret") != "" || opt(s, "server") != "" || opt(s, "wpa_psk_file") != "" {
+			continue
+		}
 		if opt(s, "key") == "" && opt(s, "sae_password") == "" && opt(s, "ppsk") == "" {
 			out = append(out, Finding{Danger, "wifi-no-key", fmt.Sprintf("network %q uses %s but has no password; the radio will not start it", opt(s, "ssid"), enc), false})
 		}
@@ -368,7 +397,7 @@ func zones(after []uci.Config) []Finding {
 	var out []Finding
 	where := map[string][]string{}
 	for _, z := range cfg(after, "firewall").Sections {
-		if z.Type != "zone" {
+		if z.Type != "zone" || opt(z, "enabled") == "0" {
 			continue
 		}
 		o, _ := z.Option("network")

@@ -46,13 +46,16 @@ func (t *tasksScreen) showInfo(m infoMsg) {
 }
 
 func (t *tasksScreen) infoKey(k string) (screen, tea.Cmd) {
-	if k == "w" && t.saveConf != "" {
+	if k == "s" && t.saveConf != "" {
 		p, err := saveWGConfig(t.e.S.Host(), t.saveName, t.saveConf)
 		if err != nil {
 			return t, toastErr(err)
 		}
 		t.saveConf = ""
 		return t, toast("saved " + p + " (private: it holds the device's key)")
+	}
+	if k != "enter" && k != "esc" && k != "q" {
+		return t, nil
 	}
 	after := t.after
 	t.info, t.qrc, t.saveConf, t.after = nil, nil, "", nil
@@ -75,7 +78,7 @@ func saveWGConfig(router, name, conf string) (string, error) {
 		return "", err
 	}
 	if _, err := f.WriteString(conf); err != nil {
-		f.Close()
+		_ = f.Close()
 		return "", err
 	}
 	return p, f.Close()
@@ -97,7 +100,7 @@ func (t *tasksScreen) infoView(w, h int) string {
 			need, rows = 2*need, need
 		}
 		if w < need || h < rows+len(lines)+1 {
-			for _, l := range wrap(fmt.Sprintf("The QR code needs a terminal of at least %d columns x %d rows (this one is %d x %d). Enlarge the window or zoom out (Ctrl and minus), then press any key and run the task again, or press w to save the config as a file and import it on the device.", need, rows+len(lines)+1, w, h), w-4) {
+			for _, l := range wrap(fmt.Sprintf("The QR code needs a terminal of at least %d columns x %d rows (this one is %d x %d). Enlarge the window or zoom out (Ctrl and minus), then press enter and run the task again, or press s to save the config as a file and import it on the device.", need, rows+len(lines)+1, w, h), w-4) {
 				b.WriteString("\n  " + sWarn.Render(l))
 			}
 			b.WriteString("\n")
@@ -229,7 +232,7 @@ func (t *tasksScreen) openMore(key string) bool {
 	case "crontpl":
 		t.form = newForm("Cron template",
 			&field{Label: "Template", Key: "tpl", Kind: kChoice, Choices: cronTemplates, Value: cronTemplates[0]},
-			&field{Label: "Interface or service", Key: "name", Hint: "interface (sim, wan, eduvpn) or init script (adblock, dnsmasq)"},
+			&field{Label: "Interface or service", Key: "name", Hint: "interface (sim, wan, vpn) or init script (adblock, dnsmasq)"},
 			&field{Label: "Ping target", Key: "target", Value: "1.1.1.1", Hint: "only for 'Reconnect'"},
 			&field{Label: "Every N minutes", Key: "every", Value: "5", Validate: validate.IntRange(2, 59), Hint: "for the watchdog templates"},
 			&field{Label: "Daily at (HH:MM)", Key: "at", Value: "04:30", Validate: validHHMM, Hint: "for the daily templates"},
@@ -244,6 +247,7 @@ func (t *tasksScreen) openMore(key string) bool {
 			&field{Label: "Pre-shared key", Key: "psk", Secret: true, Validate: wgKey, Hint: "optional"},
 			&field{Label: "Your private key", Key: "priv", Secret: true, Validate: wgKey, Hint: "empty = generate a new key pair and show you the public key to register"},
 			&field{Label: "Send all LAN traffic through it", Key: "full", Kind: kBool, Value: "1"},
+			&field{Label: "Split tunnel networks", Key: "routed", Hint: "only when not sending everything: CIDRs to route, e.g. 10.0.0.0/8, 192.168.50.0/24"},
 		)
 	case "wifisched":
 		radios := t.radios()
@@ -317,7 +321,7 @@ func (t *tasksScreen) buildMore(f *form, key string) (tea.Cmd, bool) {
 		}
 		lines := []string{
 			fmt.Sprintf("Device %q staged with address %s. Apply the changes, THEN scan this on the device.", val(f, "name"), ip),
-			"This config holds the device's private key. It is shown once and not stored unless you press w.",
+			"This config holds the device's private key. It is shown once and not stored unless you press s.",
 		}
 		return func() tea.Msg {
 			return infoMsg{lines: lines, qrText: conf, saveConf: conf, saveName: val(f, "iface") + "-" + val(f, "name"), after: func() tea.Cmd { return gotoChanges }}
@@ -344,7 +348,7 @@ func (t *tasksScreen) buildMore(f *form, key string) (tea.Cmd, bool) {
 		}
 		return t.cronAdd([][3]string{{sched, command, tag}}, "Add this job?\n"+sched+"  "+command), true
 	case "wgclient":
-		ch, pub, warn, err := wg.NewClient(wg.Client{Name: val(f, "name"), Address: val(f, "addr"), PeerPub: val(f, "peerpub"), Endpoint: val(f, "endpoint"), PSK: val(f, "psk"), PrivateKey: val(f, "priv"), FullTun: val(f, "full") != ""}, t.cfgs)
+		ch, pub, warn, err := wg.NewClient(wg.Client{Name: val(f, "name"), Address: val(f, "addr"), PeerPub: val(f, "peerpub"), Endpoint: val(f, "endpoint"), PSK: val(f, "psk"), PrivateKey: val(f, "priv"), FullTun: val(f, "full") != "", Routed: val(f, "routed")}, t.cfgs)
 		if err != nil {
 			return toastErr(err), true
 		}

@@ -3,13 +3,13 @@ package tui
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/madushakv/owrt-tui/internal/clients"
 	"github.com/madushakv/owrt-tui/internal/events"
-	"github.com/madushakv/owrt-tui/internal/logs"
 )
 
 const eventBacklog = 2000
@@ -28,7 +28,7 @@ func newEvents(e *env) *eventsScreen { return &eventsScreen{e: e, loading: true}
 func (s *eventsScreen) Title() string   { return "Events" }
 func (s *eventsScreen) Capturing() bool { return false }
 func (s *eventsScreen) Keys() string {
-	return "f filter (all/clients/network/security/system)  g reload  up/down move"
+	return "f filter (all/clients/network/security/system)  r reload  up/down move"
 }
 
 func (s *eventsScreen) Status() string {
@@ -47,7 +47,7 @@ func (s *eventsScreen) Init() tea.Cmd { return s.load() }
 
 func (s *eventsScreen) load() tea.Cmd {
 	return s.e.call(func(ctx context.Context) tea.Msg {
-		en, err := logs.Fetch(ctx, s.e.S.T, eventBacklog)
+		en, err := s.e.S.Logs(ctx, eventBacklog)
 		if err != nil {
 			return eventsMsg{err: err}
 		}
@@ -68,9 +68,9 @@ func (s *eventsScreen) load() tea.Cmd {
 
 func (s *eventsScreen) shown() []events.Event {
 	if s.group == 0 {
-		return s.all
+		return events.Collapse(s.all)
 	}
-	return events.Filter(s.all, events.Groups[s.group-1])
+	return events.Collapse(events.Filter(s.all, events.Groups[s.group-1]))
 }
 
 func (s *eventsScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
@@ -87,10 +87,14 @@ func (s *eventsScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			s.cur = clampInt(s.cur-1, 0, len(s.shown())-1)
 		case "down", "j":
 			s.cur = clampInt(s.cur+1, 0, len(s.shown())-1)
+		case "g", "home":
+			s.cur = 0
+		case "G", "end":
+			s.cur = clampInt(len(s.shown())-1, 0, len(s.shown())-1)
 		case "f":
 			s.group = (s.group + 1) % (len(events.Groups) + 1)
 			s.cur = 0
-		case "g":
+		case "r":
 			s.loading = true
 			return s, s.load()
 		}
@@ -115,6 +119,17 @@ func (s *eventsScreen) View(w, h int) string {
 		}
 		b.WriteString(sBad.Render("  repeated failed SSH logins from "+strings.Join(ips, ", ")) + "\n")
 		h--
+	}
+	if fl := events.Flapping(s.all, 5); len(fl) > 0 {
+		var who []string
+		for n, c := range fl {
+			who = append(who, fmt.Sprintf("%s (%d)", n, c))
+		}
+		sort.Strings(who)
+		for _, l := range wrap("Reconnecting often: "+strings.Join(who, ", ")+". Usually weak signal, the device's Wi-Fi power saving, or interference; check its signal on the Clients screen.", w-4) {
+			b.WriteString(sWarn.Render("  "+l) + "\n")
+			h--
+		}
 	}
 	b.WriteString(sDim.Render(head) + "\n")
 	if len(list) == 0 {

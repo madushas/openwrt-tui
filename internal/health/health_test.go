@@ -140,3 +140,65 @@ func TestParseFactsWanIP(t *testing.T) {
 		t.Fatal("private range check wrong")
 	}
 }
+
+func TestOpenZoneIncludesWan(t *testing.T) {
+	c := parse(t, "package firewall\n\nconfig zone\n\toption name 'wan'\n\toption input 'ACCEPT'\n")
+	f := find(Check(Input{Configs: c, Facts: Facts{SSHKeys: -1}}), "open-zone:wan")
+	if f == nil || f.Sev != Bad {
+		t.Fatalf("an internet-facing open zone must be a problem: %+v", f)
+	}
+}
+
+func TestZoneInputFromDefaults(t *testing.T) {
+	c := parse(t, "package firewall\n\nconfig defaults\n\toption input 'ACCEPT'\n\nconfig zone\n\toption name 'guest'\n\tlist network 'guest'\n")
+	if f := find(Check(Input{Configs: c, Facts: Facts{SSHKeys: -1}}), "open-zone:guest"); f == nil {
+		t.Fatal("a zone inheriting an ACCEPT input from defaults was not flagged")
+	}
+}
+
+func TestCombinedZoneNetworkValues(t *testing.T) {
+	c := parse(t, "package firewall\n\nconfig zone\n\toption name 'wan'\n\toption network 'lan guest'\n\nconfig zone\n\toption name 'vpn'\n\toption network 'guest'\n")
+	if f := find(Check(Input{Configs: c, Facts: Facts{SSHKeys: -1}}), "multi-zone:guest"); f == nil {
+		t.Fatal("a space-separated network list was not split")
+	}
+}
+
+func TestCronRedirects(t *testing.T) {
+	facts := Facts{SSHKeys: -1, Cron: []string{
+		"*/5 * * * * /usr/bin/x 2>/root/err.log",
+		"*/5 * * * * /usr/bin/y >>/tmp/ok.log",
+		`*/5 * * * * /usr/bin/z >> "/tmp/my log"`,
+	}}
+	fs := Check(Input{Facts: facts})
+	if find(fs, "cron-flash:/root/err.log") == nil {
+		t.Fatalf("2> redirect missed: %v", ids(fs))
+	}
+	for _, f := range fs {
+		if strings.HasPrefix(f.ID, "cron-flash:/tmp") {
+			t.Fatalf("/tmp flagged: %v", ids(fs))
+		}
+	}
+}
+
+func TestForwardingAnyZone(t *testing.T) {
+	c := parse(t, "package firewall\n\nconfig zone\n\toption name 'lan'\n\nconfig forwarding\n\toption src '*'\n\toption dest 'lan'\n")
+	if f := find(Check(Input{Configs: c, Facts: Facts{SSHKeys: -1}}), "fwd-dangling"); f != nil {
+		t.Fatalf("wildcard zone flagged: %+v", f)
+	}
+}
+
+func TestAdblockDisabledIsNotAdBlocking(t *testing.T) {
+	c := parse(t, "package firewall\n\npackage adblock\n\nconfig adblock 'global'\n\toption adb_enabled '0'\n")
+	if f := find(Check(Input{Configs: c, Facts: Facts{SSHKeys: -1}}), "dns-bypass"); f != nil {
+		t.Fatalf("disabled adblock counted as ad blocking: %+v", f)
+	}
+}
+
+func TestLTESentinelsAreIgnored(t *testing.T) {
+	if l := ParseLTE(`{"rsrp":-32768,"rssi":0}`); l != nil {
+		t.Fatalf("sentinel values accepted: %+v", l)
+	}
+	if l := ParseLTE(`{"rsrp":-97,"snr":12}`); l == nil || l.RSRP != -97 || !l.HasSNR {
+		t.Fatalf("%+v", l)
+	}
+}

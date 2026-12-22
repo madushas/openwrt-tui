@@ -27,11 +27,11 @@ type netScreen struct {
 	subs []*secEditor
 }
 
-var netTabs = []string{"Interfaces", "Bridges", "VLANs", "Routes", "Zones", "Forwards", "Rules", "Port fwd"}
+var netTabs = []string{"Interfaces", "Bridges", "VLANs", "Routes", "Policies", "Zones", "Forwards", "Rules", "Port fwd"}
 
 func newNetwork(e *env) *netScreen {
 	n := &netScreen{e: e, loading: true}
-	for _, sp := range []secSpec{bridgeSpec(), vlanSpec(), routeSpec(), zoneSpec(), forwardingSpec(), ruleSpec(), redirectSpec()} {
+	for _, sp := range []secSpec{bridgeSpec(), vlanSpec(), routeSpec(), policySpec(), zoneSpec(), forwardingSpec(), ruleSpec(), redirectSpec()} {
 		n.subs = append(n.subs, newEditor(e, sp))
 	}
 	return n
@@ -51,7 +51,7 @@ func (n *netScreen) Keys() string {
 	if n.form != nil {
 		return "enter edit  s stage  esc cancel"
 	}
-	return "enter edit  n new interface  d delete  g reload  [ ] section"
+	return "enter edit  n new interface  d delete  r reload  [ ] section"
 }
 
 type netMsg struct {
@@ -158,7 +158,11 @@ func (n *netScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		n.cur = clampInt(n.cur-1, 0, len(rows)-1)
 	case "down", "j":
 		n.cur = clampInt(n.cur+1, 0, len(rows)-1)
-	case "g":
+	case "g", "home":
+		n.cur = 0
+	case "G", "end":
+		n.cur = clampInt(len(rows)-1, 0, len(rows)-1)
+	case "r":
 		n.e.invalidate()
 		return n, n.load()
 	case "enter", "e":
@@ -271,7 +275,7 @@ func (n *netScreen) stage(f *form) tea.Cmd {
 			return toastErr(err)
 		}
 	}
-	return toast("staged; review and apply on the Changes screen (c)")
+	return toast("staged; review and apply on the Changes screen (0)")
 }
 
 func (n *netScreen) tabBar(w int) string {
@@ -365,7 +369,7 @@ func maskBits(m string) string {
 	ones := 0
 	for _, p := range strings.Split(m, ".") {
 		var v int
-		fmt.Sscanf(p, "%d", &v)
+		_, _ = fmt.Sscanf(p, "%d", &v)
 		for ; v > 0; v = (v << 1) & 0xff {
 			ones++
 		}

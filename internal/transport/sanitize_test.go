@@ -15,7 +15,7 @@ func TestSanitize(t *testing.T) {
 		{"a\u009b2Jb", "a2Jb"},                           // C1 CSI as a character
 		{"a\x9b2Jb", "a�2Jb"},                            // the same byte alone is invalid UTF-8
 		{"line1\r\nline2\rX", "line1\nline2X"},           // CR cannot overwrite earlier text
-		{"user ‮evil.txt", "user evil.txt"},              // bidi override
+		{"user \u202eevil.txt", "user evil.txt"},         // bidi override
 		{"bad\xffbyte", "bad�byte"},                      // invalid UTF-8
 		{"del\x7fchar\x00nul", "delcharnul"},
 	}

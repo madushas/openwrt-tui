@@ -186,7 +186,7 @@ func SIMRoute(s SIM, cfgs []uci.Config) ([]changes.Change, []string, error) {
 	b.set("pbr", pol, "interface", n)
 
 	for _, sec := range pbr.Sections {
-		if sec.Type == "pbr" && opt(sec, "enabled") != "1" {
+		if sec.Type == "pbr" && opt(sec, "enabled") == "0" { // pbr defaults to enabled
 			warn = append(warn, "pbr is installed but disabled: enable it (Services) after applying")
 		}
 	}

@@ -15,7 +15,7 @@ func quote(v string) string { return "'" + strings.ReplaceAll(v, "'", `'\''`) + 
 // are replaced, so the text is safe to store in a repository or show.
 func Render(c uci.Config, mask bool) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "package %s\n", c.Name)
+	_, _ = fmt.Fprintf(&b, "package %s\n", c.Name)
 	for _, s := range c.Sections {
 		b.WriteString("\nconfig " + s.Type)
 		if !s.Anonymous && s.Name != "" {
@@ -31,7 +31,7 @@ func Render(c uci.Config, mask bool) string {
 				if o.IsList {
 					kind = "list"
 				}
-				fmt.Fprintf(&b, "\t%s %s %s\n", kind, o.Key, quote(v))
+				_, _ = fmt.Fprintf(&b, "\t%s %s %s\n", kind, o.Key, quote(v))
 			}
 		}
 	}

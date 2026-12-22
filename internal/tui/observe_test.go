@@ -1,6 +1,9 @@
 package tui
 
 import (
+	"context"
+
+	tea "charm.land/bubbletea/v2"
 	"strings"
 	"testing"
 
@@ -46,7 +49,7 @@ func TestClientsTrafficRatesAndSort(t *testing.T) {
 	if cs.trafficCell("192.168.1.50") == "" || strings.Contains(cs.trafficCell("192.168.1.50"), "/s") {
 		t.Fatalf("first sample should show open-connection bytes, got %q", cs.trafficCell("192.168.1.50"))
 	}
-	press(t, a, "g")
+	press(t, a, "r")
 	if got := cs.trafficCell("192.168.1.50"); !strings.Contains(got, "/s") {
 		t.Fatalf("second sample should show rates, got %q", got)
 	}
@@ -80,5 +83,19 @@ func TestDemoHealthShowsWeakSignalNote(t *testing.T) {
 	openTab(t, a, "Health")
 	if v := view(a); !strings.Contains(v, "cellular signal is weak") {
 		t.Fatalf("missing LTE note:\n%s", v)
+	}
+}
+
+func TestDiagnosticsCheckRouterKey(t *testing.T) {
+	a := writeApp(t)
+	openTab(t, a, "Diagnostics")
+	press(t, a, "d")
+	d := scr(a, "Diagnostics").(*diagScreen)
+	a.Update(d.e.call(func(ctx context.Context) tea.Msg {
+		r, err := d.e.S.Doctor(ctx)
+		return diagDoneMsg{title: "Router check: what each feature needs", text: r.Text(), err: err}
+	})())
+	if v := view(a); !strings.Contains(v, "MISSING") || !strings.Contains(v, "Router check") {
+		t.Fatalf("check not shown:\n%s", v)
 	}
 }

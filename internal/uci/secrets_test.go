@@ -6,10 +6,12 @@ func TestIsSecret(t *testing.T) {
 	secret := []string{
 		"private_key", "preshared_key", "key", "key1", "password", "passwd", "psk",
 		"sae_password", "auth_pass", "token", "secret", "PRIVATE_KEY", "api_key", "wpa_psk",
+		"passphrase", "wpa_passphrase", "pin", "apikey", "apiKey", "client_secret", "identity_credential",
 	}
 	notSecret := []string{
 		"public_key", "pubkey", "peer_public_key", "ssid", "ipaddr", "name", "keepalive",
 		"persistent_keepalive", "key5", "keyboard", "listen_port", "allowed_ips", "encryption",
+		"gpio_pin", "key_type", "pin_code",
 	}
 	for _, k := range secret {
 		if !IsSecret(k) {

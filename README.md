@@ -15,7 +15,7 @@ installed on the router. Targets OpenWrt 25.12 (apk) with an opkg backend for
 | Package manager: apk + opkg, search ranking, mandatory `--simulate` | done, tested |
 | Init script manager (list, state, start/stop/restart/enable/disable) | done, tested |
 | Log reader and filter, follow mode | done, tested (follow streaming needs real ssh) |
-| Diagnostics: ping, traceroute, nslookup | done, tested |
+| Diagnostics: ping, traceroute, nslookup, one-key gateway/internet/DNS check | done, tested |
 | Secret masking (`private_key`, `psk`, passwords, ...) | done, tested |
 | Read-only mode, enforced in `internal/session` | done, mutation-tested |
 | Reboot / power off (detached so ssh exits cleanly) | done, tested |
@@ -46,7 +46,7 @@ After a successful connection through the gateway or a typed address it offers t
 `Host` entry to `~/.ssh/config` (append-only, asks first). The last used targets are kept in
 your user config dir (`owrt-tui/recent`).
 
-Keys: tab or 1-7 switch screens, ? help, q quit. Each screen lists its keys in the footer.
+Keys: tab or 1-9, 0 switch screens, `:` command palette, ? help, q quit. Each screen lists its keys in the footer.
 
 ## Dashboard and navigation
 
@@ -136,7 +136,7 @@ code (world region) is called out.
 - **Smart confirm** (key `h` on Changes): a health check is taken before the apply and again after;
   if gateway, DNS, WireGuard handshakes and key services are healthy twice in a row, the change is
   confirmed automatically. If something regressed, nothing is confirmed and the router rolls back.
-- **History** (screen 7): every apply is recorded on this PC. `r` stages the exact undo, which then
+- **History**: every apply is recorded on this PC. `u` stages the exact undo, which then
   goes through preflight, rollback and smart confirm like any other change.
 - **Drift**: a fingerprint of every config is stored after each apply. If the router differs on the
   next start (changed by LuCI, SSH, or a script), you are told which configs changed; `a` accepts it.
@@ -161,9 +161,9 @@ Screens past the ninth have no number key; `0` opens the tenth, and `tab` or the
 ## Clients (phase 6)
 
 One list of every device: DHCP leases, neighbour table, Wi-Fi stations (signal, traffic, time connected),
-static reservations, block rules and routing policy merged by MAC address. Keys: `n` name, `s` make
+static reservations, block rules and routing policy merged by MAC address. Keys: `e` rename, `s` make
 static, `b` block/unblock (a firewall rule named `owrt_block_<mac>`; the device can still reach the
-router), `v` route through the VPN or WAN (needs pbr; creates policy `owrt_route_<mac>`), `k` kick from
+router), `v` route through the VPN or WAN (needs pbr; creates policy `owrt_route_<mac>`), `x` kick from
 Wi-Fi, `w` wake-on-LAN (needs `etherwake` on the router). Name/static/block/route are staged changes;
 kick and wake are immediate and confirmed.
 
@@ -177,10 +177,16 @@ Guided jobs that stage ordinary changes (so preflight, rollback and smart confir
   web, RDP and file-sharing ports.
 - **Upstream DNS**: Cloudflare, Quad9, Google or AdGuard; warns if adblock or https-dns-proxy is present.
 
+- **VPN screen**: lists configured WireGuard tunnels and peers with live handshake age, rx/tx traffic,
+  endpoint and allowed IPs (`r` reload). Private keys and preshared keys are never shown.
+- **Cellular screen**: modem interfaces with live state, data used since boot and signal/operator data when
+  reported; `R` reconnects the interface (confirmed, write mode only).
+- **Add-ons screen**: SQM queues and adblock configuration with settings, enabled state, service state,
+  `t` to stage enable/disable and `R` to restart the service.
 - **WireGuard server / add a device / client.** Keys are generated on your PC (checked against the RFC 7748
   test vector). A device's config is shown once as a QR code you scan with the WireGuard app (the QR encoder
   is built in and was verified against a reference encoder and by decoding); its private key is never sent
-  to the router and is stored only if you press `w` (a private 0600 file). The client wizard warns when a
+  to the router and is stored only if you press `s` (a private 0600 file). The client wizard warns when a
   second tunnel would also claim the default route (use pbr to split clients).
 - **Wi-Fi schedule / scheduled reboot / Cron screen.** Edits the root crontab: your other lines are
   untouched, the old crontab is kept in `/tmp/owrt-tui` on the router, cron is enabled and restarted, and
@@ -194,8 +200,8 @@ Guided jobs that stage ordinary changes (so preflight, rollback and smart confir
 
 ## Network and firewall editors (phase 8)
 
-The Network screen has sections; `[` and `]` move between them: **Interfaces, Bridges, VLANs, Routes, Zones,
-Forwards, Rules, Port fwd**. In each: `enter` edit, `n` new, `d` delete, `t` switch a rule or forward off/on.
+The Network screen has sections; `[` and `]` move between them: **Interfaces, Bridges, VLANs, Routes,
+Policies (pbr), Zones, Forwards, Rules, Port fwd**. In each: `enter` edit, `n` new, `d` delete, `t` switch a rule or forward off/on.
 Everything is staged on the Changes screen first, and a long list (ports, networks) is rewritten the way UCI
 needs (delete + add_list).
 
@@ -204,6 +210,8 @@ needs (delete + add_list).
   routes; Wi-Fi networks attached to it are reported, not changed. WireGuard interfaces are managed under Tasks.
 - **Bridges / VLANs**: a port cannot be in two bridges; deleting a bridge is refused while an interface uses it.
 - **Routes**: shows the router's live routing table under the configured routes.
+- **Policies (pbr)**: list policy-routing policies (source/destination addresses, ports, protocol and target
+  interface); create, edit, delete and switch them off/on with `t`. Requires the `pbr` package.
 - **Firewall**: zones (a zone that rules or forwards still use cannot be deleted), forwardings, rules (with
   source/destination address, MAC, ports, action, family) and port forwards.
 
@@ -229,7 +237,7 @@ result is Window > Translation > UTF-8 plus a font such as DejaVu Sans Mono.
 ## Observability
 
 - **Events** turns the system log into a timeline: devices joining and leaving Wi-Fi, DHCP leases, interfaces and links going up and down, SSH logins (failed ones in red, with a banner for repeated failures), cron runs and reboots. `f` cycles the filter.
-- **Clients** has a TRAFFIC column. It reads the connection-tracking table, so it shows what open connections have moved. Press `g` twice for live rates and `t` to sort by usage. If byte counting is off the screen shows the one command that turns it on (`sysctl -w net.netfilter.nf_conntrack_acct=1`).
+- **Clients** has a TRAFFIC column. It reads the connection-tracking table, so it shows what open connections have moved. Press `r` twice for live rates and `t` to sort by usage. If byte counting is off the screen shows the one command that turns it on (`sysctl -w net.netfilter.nf_conntrack_acct=1`).
 - **Health** also watches temperature, stale outbound WireGuard tunnels, and cellular signal. The header shows `▲ n alert(s)` after a Health check finds problems or warnings.
 
 ## More

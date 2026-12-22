@@ -38,7 +38,7 @@ func TestWireGuardServerThenPeerShowsQRAndNeverStoresClientKey(t *testing.T) {
 	if ts.info == nil || !strings.Contains(strings.Join(ts.info, "\n"), "Server public key") {
 		t.Fatalf("no info: %v", ts.info)
 	}
-	press(t, a, "x") // continue -> Changes
+	press(t, a, "enter") // close -> Changes
 	if v := view(a); strings.Contains(v, "private_key") && !strings.Contains(v, "••") && !strings.Contains(v, "***") {
 		t.Fatalf("private key may be visible:\n%s", v)
 	}
@@ -133,7 +133,7 @@ func TestWifiScheduleAndRebootViaCrontab(t *testing.T) {
 func TestCronReadOnlyAndBackup(t *testing.T) {
 	a := newApp(t, true)
 	openTab(t, a, "Cron")
-	press(t, a, "d", "t", "a")
+	press(t, a, "d", "t", "n")
 	if a.ask != nil || scr(a, "Cron").Capturing() {
 		t.Fatal("read-only session changed the schedule")
 	}
@@ -167,7 +167,7 @@ func TestPeerWizardExplainsMissingServer(t *testing.T) {
 	a := writeApp(t)
 	ts := startTask(t, a, "wgpeer")
 	ts.form, ts.info = nil, nil
-	cfgs, _ := uci.ParseExport("package network\nconfig interface 'eduvpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n")
+	cfgs, _ := uci.ParseExport("package network\nconfig interface 'vpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n")
 	ts.cfgs = cfgs
 	ts.note = nil
 	ts.Update(tasksCfgMsg{key: "wgpeer", cfgs: cfgs})
@@ -187,6 +187,14 @@ func TestQRNeverSilentlyMissing(t *testing.T) {
 	}
 	if v := ts.infoView(40, 12); !strings.Contains(v, "needs a terminal") {
 		t.Errorf("small terminal gave no explanation:\n%s", v)
+	}
+}
+
+func TestFirmwareCheckAvailableReadOnly(t *testing.T) {
+	a := newApp(t, true)
+	ts := startTask(t, a, "firmware")
+	if ts.form == nil {
+		t.Fatalf("read-only mode blocked the read-only firmware check (toast %q)", a.toast.Text)
 	}
 }
 

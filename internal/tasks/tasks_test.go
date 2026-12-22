@@ -112,6 +112,15 @@ func TestGuestNetworkRefusals(t *testing.T) {
 	}
 }
 
+func TestGuestNetworkRefusesGeneratedSectionCollisions(t *testing.T) {
+	for _, sec := range []string{"guest_wan", "guest_dhcp", "guest_dns"} {
+		raw := base + "\nconfig forwarding '" + sec + "'\n\toption src 'x'\n"
+		if _, err := GuestNetwork(goodGuest(), cfgs(t, raw)); err == nil || !strings.Contains(err.Error(), sec) {
+			t.Errorf("%s: collision accepted or not named: %v", sec, err)
+		}
+	}
+}
+
 func TestPortForward(t *testing.T) {
 	c := cfgs(t, base)
 	ch, warn, err := PortForward(Forward{Name: "web-nas", Proto: "tcp", ExtPort: "8443", IP: "192.168.1.5"}, c)
@@ -182,4 +191,26 @@ func TestUpstreamDNS(t *testing.T) {
 	if len(warn) != 1 {
 		t.Fatalf("%v", warn)
 	}
+}
+
+func TestGuestNetworkRefusesOverlappingAddressesList(t *testing.T) {
+	raw := strings.Replace(base, "package wireless",
+		"config interface 'big'\n\toption proto 'static'\n\tlist addresses '192.168.3.1/16'\n\npackage wireless", 1)
+	if _, err := GuestNetwork(goodGuest(), cfgs(t, raw)); err == nil || !strings.Contains(err.Error(), "already used") {
+		t.Fatalf("overlap accepted: %v", err)
+	}
+}
+
+func TestUpstreamDNSKeepsPerDomainServers(t *testing.T) {
+	c := cfgs(t, "package dhcp\n\nconfig dnsmasq\n\tlist server '8.8.8.8'\n\tlist server '/example.com/1.2.3.4'\n")
+	ch, _, err := UpstreamDNS([]string{"9.9.9.9"}, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range ch {
+		if x.Op == changes.OpAddList && x.Value == "/example.com/1.2.3.4" {
+			return
+		}
+	}
+	t.Fatalf("per-domain server lost: %+v", ch)
 }

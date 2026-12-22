@@ -59,6 +59,44 @@ func TestNetworkSectionsShowDemoData(t *testing.T) {
 	}
 }
 
+func TestPolicyRoutingTab(t *testing.T) {
+	a := newApp(t, false)
+	ed := toTab(t, a, "Policies")
+	if v := plain(a.render()); !strings.Contains(v, "work via VPN") || !strings.Contains(v, "wg0") {
+		t.Fatalf("demo pbr policy not shown:\n%s", v)
+	}
+	// toggle off stages enabled=0
+	press(t, a, "t")
+	items := a.env.Staged.Items()
+	if len(items) != 1 || items[0].Config != "pbr" || items[0].Option != "enabled" || items[0].Value != "0" {
+		t.Fatalf("toggle staged %+v", items)
+	}
+	a.env.Staged.Clear()
+	// add a new policy
+	press(t, a, "n")
+	if ed.form == nil {
+		t.Fatal("new policy form did not open")
+	}
+	fill(ed, map[string]string{
+		"name": "guest via vpn", "interface": "wg0",
+		"src_addr": "192.168.1.0/24", "dest_addr": "example.org",
+		"dest_port": "443", "proto": "tcp",
+	})
+	press(t, a, "s")
+	var add *changes.Change
+	opts := map[string]string{}
+	for _, c := range a.env.Staged.Items() {
+		if c.Op == changes.OpAddSect {
+			x := c
+			add = &x
+		}
+		opts[c.Option] = c.Value
+	}
+	if add == nil || add.Config != "pbr" || add.Type != "policy" || opts["interface"] != "wg0" || opts["enabled"] != "1" || opts["dest_port"] != "443" {
+		t.Fatalf("policy staged wrong: add=%+v opts=%v", add, opts)
+	}
+}
+
 func TestNewFirewallRuleMapsLabelsToUCI(t *testing.T) {
 	a := newApp(t, false)
 	ed := toTab(t, a, "Rules")

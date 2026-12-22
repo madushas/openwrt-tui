@@ -72,7 +72,7 @@ func TestWizardsAndSubTabsFit(t *testing.T) {
 func TestOverlaysFit(t *testing.T) {
 	a := newApp(t, false)
 	a.env.alertBad, a.env.alertWarn = 3, 4
-	a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "6h", "12h"))
+	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "6h", "12h"))
 	for _, ov := range []string{"?", ":"} {
 		press(t, a, ov)
 		for _, sz := range layoutSizes {
@@ -119,7 +119,7 @@ func TestFormScrollsToSelectedField(t *testing.T) {
 
 // Footer hints are cut at hint boundaries and "? help" always survives.
 func TestFooterKeepsHelpAndNeverCutsMidHint(t *testing.T) {
-	keys := "n name  s make static  b block/unblock  v route via VPN/WAN  k kick  w wake  t sort by traffic  g reload"
+	keys := "e rename  s make static  b block/unblock  v route via VPN/WAN  x kick  w wake  t sort by traffic  r reload"
 	for w := 24; w <= 140; w += 4 {
 		out := plain(footerHints(keys, w))
 		if ansi.StringWidth(out) > w {
@@ -134,10 +134,10 @@ func TestFooterKeepsHelpAndNeverCutsMidHint(t *testing.T) {
 			}
 		}
 	}
-	if out := plain(footerHints(keys, 70)); !strings.Contains(out, "n name") || !strings.Contains(out, "? help") {
+	if out := plain(footerHints(keys, 70)); !strings.Contains(out, "e rename") || !strings.Contains(out, "? help") {
 		t.Fatalf("at 70 columns the first hints should still show: %q", out)
 	}
-	if out := plain(footerHints(keys, 200)); !strings.Contains(out, "g reload") || strings.Contains(out, "…") {
+	if out := plain(footerHints(keys, 200)); !strings.Contains(out, "r reload") || strings.Contains(out, "…") {
 		t.Fatalf("wide footer should show everything: %q", out)
 	}
 }
@@ -157,7 +157,7 @@ func TestAskKeepsAnswerKeysVisible(t *testing.T) {
 func TestClientColumnsAreNeverCut(t *testing.T) {
 	a := newApp(t, false)
 	openTab(t, a, "Clients")
-	press(t, a, "g") // a second traffic sample, so rates show
+	press(t, a, "r") // a second traffic sample, so rates show
 	cs := scr(a, "Clients").(*clientsScreen)
 	for w := 50; w <= 160; w += 2 {
 		lines := strings.Split(plain(cs.View(w, 12)), "\n")

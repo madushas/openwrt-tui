@@ -121,6 +121,33 @@ func vals(s uci.Section, k string) []string {
 	return o.Values
 }
 
+// zoneNetworks splits a zone's network option the way fw4 does: a list value
+// may hold several space-separated interfaces ('lan guest'), not just one.
+func zoneNetworks(s uci.Section) []string {
+	var out []string
+	for _, v := range vals(s, "network") {
+		out = append(out, strings.Fields(v)...)
+	}
+	return out
+}
+
+// effectiveInput is the input policy fw4 applies to a zone: its own option,
+// else firewall.defaults.input, else "drop" (see parse_zone/parse_defaults in
+// fw4.uc).
+func effectiveInput(fw uci.Config, z uci.Section) string {
+	if o, ok := z.Option("input"); ok {
+		return o.Value()
+	}
+	for _, s := range fw.Sections {
+		if s.Type == "defaults" {
+			if o, ok := s.Option("input"); ok {
+				return o.Value()
+			}
+		}
+	}
+	return "drop"
+}
+
 // ---- rules ----
 
 // ruleDupList finds list options that repeat a value (seen as hundreds of
@@ -205,7 +232,7 @@ func zoneNets(fw uci.Config) map[string][]string { // network -> zone names
 			continue
 		}
 		seen := map[string]bool{} // a repeated entry is still one zone
-		for _, n := range vals(s, "network") {
+		for _, n := range zoneNetworks(s) {
 			if !seen[n] {
 				seen[n] = true
 				m[n] = append(m[n], opt(s, "name"))
@@ -246,7 +273,8 @@ func ruleMultiZone(in Input) []Finding {
 }
 
 // ruleOpenZone: a non-lan zone that accepts input lets its clients reach the
-// router itself (admin pages, SSH, DNS).
+// router itself (admin pages, SSH, DNS). The wan zone counts too: input ACCEPT
+// there means the whole internet can.
 func ruleOpenZone(in Input) []Finding {
 	fw, ok := cfg(in, "firewall")
 	if !ok {
@@ -258,11 +286,12 @@ func ruleOpenZone(in Input) []Finding {
 			continue
 		}
 		name := opt(s, "name")
-		if name == "lan" || name == "wan" || name == "" || !strings.EqualFold(opt(s, "input"), "ACCEPT") {
+		if name == "lan" || name == "" || !strings.EqualFold(effectiveInput(fw, s), "ACCEPT") {
 			continue
 		}
+		nets := zoneNetworks(s)
 		hasLan := false
-		for _, n := range vals(s, "network") {
+		for _, n := range nets {
 			if n == "lan" {
 				hasLan = true
 			}
@@ -271,19 +300,23 @@ func ruleOpenZone(in Input) []Finding {
 			continue
 		}
 		var facts string
-		sev := Info
-		for _, n := range vals(s, "network") {
+		sev, detail := Info, "Devices on this network can open the router's admin page and SSH. That is normal for a network you trust; "+
+			"for a guest or public network the input policy should be REJECT, with rules allowing only DHCP and DNS. If it is deliberate, press a to mark it as intended."
+		if name == "wan" {
+			sev = Bad
+			detail = "Anyone on the internet can open the router's admin page and SSH. The wan zone's input policy should be REJECT or DROP. If it is deliberate, press a to mark it as intended."
+		}
+		for _, n := range nets {
 			w := wifiFacts(in, n)
 			facts += w
-			if strings.Contains(w, "OPEN") {
+			if strings.Contains(w, "OPEN") && sev < Warn {
 				sev = Warn // anyone can join and reach the router
 			}
 		}
 		f := Finding{
 			ID: "open-zone:" + name, Sev: sev,
-			Title: fmt.Sprintf("zone '%s' can reach the router (input ACCEPT)", name),
-			Detail: facts + "Devices on this network can open the router's admin page and SSH. That is normal for a network you trust; " +
-				"for a guest or public network the input policy should be REJECT, with rules allowing only DHCP and DNS. If it is deliberate, press a to mark it as intended.",
+			Title:  fmt.Sprintf("zone '%s' can reach the router (input ACCEPT)", name),
+			Detail: facts + detail,
 		}
 		if allows(fw, name, "67") && allows(fw, name, "53") {
 			f.Fix = []changes.Change{{Op: changes.OpSet, Config: "firewall", Section: s.Ref(), Option: "input", Value: "REJECT", Old: opt(s, "input")}}
@@ -405,11 +438,14 @@ func ruleOverlay(in Input) []Finding {
 
 var (
 	cronSecret = regexp.MustCompile(`(?i)((?:token|key|pass\w*|secret)=)\S+`)
-	cronSched  = regexp.MustCompile(`^\s*(\*|\*/\d+|[\d,\-]+)\s`)
 )
 
 // MaskCron hides credentials inside cron command lines.
 func MaskCron(l string) string { return cronSecret.ReplaceAllString(l, "${1}***") }
+
+// cronRedirect finds output redirections in a cron command, including the
+// joined forms ("2>/root/log", ">>/root/log", "&>/root/log") and quoted paths.
+var cronRedirect = regexp.MustCompile(`(?:^|\s)(?:\d?>>?|&>>?)\s*("[^"]*"|'[^']*'|\S+)`)
 
 // ruleCron flags frequent jobs that write to flash: they wear it out.
 func ruleCron(in Input) []Finding {
@@ -423,15 +459,14 @@ func ruleCron(in Input) []Finding {
 		if len(f) < 6 || !frequent(f[0]) {
 			continue
 		}
-		for i := 5; i < len(f); i++ {
-			t := f[i]
-			if t != ">" && t != ">>" || i+1 >= len(f) {
+		seen := map[string]bool{}
+		for _, m := range cronRedirect.FindAllStringSubmatch(strings.Join(f[5:], " "), -1) {
+			p := strings.Trim(m[1], `"'`)
+			if seen[p] || strings.HasPrefix(p, "/tmp") || strings.HasPrefix(p, "/dev/") ||
+				strings.HasPrefix(p, "/var") || strings.HasPrefix(p, "/proc") || strings.HasPrefix(p, "&") {
 				continue
 			}
-			p := f[i+1]
-			if strings.HasPrefix(p, "/tmp") || strings.HasPrefix(p, "/dev/") || strings.HasPrefix(p, "/var/") || strings.HasPrefix(p, "&") {
-				continue
-			}
+			seen[p] = true
 			out = append(out, Finding{ID: "cron-flash:" + p, Sev: Warn,
 				Title:  "a frequent cron job writes to " + p,
 				Detail: fmt.Sprintf("'%s' runs at least every few minutes. Flash memory survives a limited number of writes; log to /tmp instead.", MaskCron(l))})

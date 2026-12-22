@@ -118,6 +118,87 @@ func validVlanPorts(v string) error {
 	return nil
 }
 
+// ---- policy routing (pbr) ----
+
+func policySpec() secSpec {
+	return secSpec{
+		ID: "policies", Title: "Policy routing", Cfg: "pbr", Types: []string{"policy"}, NewType: "policy",
+		Empty:     "No policy routing entries.",
+		ToggleOpt: "enabled", ToggleOff: "0",
+		Cols: []col{
+			{"NAME", 20, func(s uci.Section) string { return orDash(opt(s, "name")) }},
+			{"MATCH", 30, func(s uci.Section) string {
+				var parts []string
+				if v := joinOpt(s, "src_addr"); v != "" {
+					parts = append(parts, "from "+v)
+				}
+				if v := joinOpt(s, "dest_addr"); v != "" {
+					parts = append(parts, "to "+v)
+				}
+				if v := joinOpt(s, "src_port"); v != "" {
+					parts = append(parts, "sport "+v)
+				}
+				if v := joinOpt(s, "dest_port"); v != "" {
+					parts = append(parts, "dport "+v)
+				}
+				if v := opt(s, "proto"); v != "" {
+					parts = append(parts, v)
+				}
+				if len(parts) == 0 {
+					return "any"
+				}
+				return strings.Join(parts, " ")
+			}},
+			{"TARGET", 14, func(s uci.Section) string { return orDash(opt(s, "interface")) }},
+		},
+		ListKeys: []string{"src_addr", "dest_addr", "src_port", "dest_port"},
+		Pre: func(ed *secEditor) string {
+			if !ed.hasConfig("pbr") {
+				return "pbr is not installed (install package pbr from Packages)"
+			}
+			if len(ed.ifaces()) == 0 {
+				return "no interfaces are defined"
+			}
+			return ""
+		},
+		Fields: func(ed *secEditor, s *uci.Section) []*field {
+			ifc := ""
+			if s != nil {
+				ifc = opt(*s, "interface")
+			} else {
+				ifc = pick(ed.ifaces(), "wan")
+			}
+			enabled := &field{Label: "Enabled", Key: "enabled", Kind: kBool, Value: "1", Hint: "off keeps the policy but stops applying it"}
+			if s != nil {
+				enabled = boolf("Enabled", "enabled", s, "off keeps the policy but stops applying it")
+			}
+			return []*field{
+				req(textf("Name", "name", s, "what this policy routes", validate.Text(60))),
+				choice("Target interface", "interface", ed.ifaces(), ifc, "", ""),
+				textf("Source addresses", "src_addr", s, "devices or networks, separated by spaces (empty = any)", validate.Text(160)),
+				textf("Destination addresses", "dest_addr", s, "IPs, CIDRs or domains, separated by spaces (empty = any)", validate.Text(160)),
+				textf("Source ports", "src_port", s, "optional", validPorts),
+				textf("Destination ports", "dest_port", s, "optional", validPorts),
+				choice("Protocol", "proto", protos, optOr(s, "proto", "all"), "all", ""),
+				enabled,
+			}
+		},
+		NewName: func(ed *secEditor, f *form) string {
+			return ed.uniqueName("policy", fieldBy(f, "name").Value)
+		},
+	}
+}
+
+func optOr(s *uci.Section, key, def string) string {
+	if s == nil {
+		return def
+	}
+	if v := opt(*s, key); v != "" {
+		return v
+	}
+	return def
+}
+
 // ---- firewall ----
 
 var policies = []string{"ACCEPT", "REJECT", "DROP"}

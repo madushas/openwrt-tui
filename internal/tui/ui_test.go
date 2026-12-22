@@ -241,7 +241,7 @@ func TestSidebarClickSelectsScreen(t *testing.T) {
 	if a.screens[a.active].Title() != "Logs" {
 		t.Fatal("click in the main pane switched screens")
 	}
-	a.Update(tea.MouseClickMsg{X: 4, Y: 20, Button: tea.MouseLeft}) // below the menu items
+	a.Update(tea.MouseClickMsg{X: 4, Y: 2 + len(a.screens), Button: tea.MouseLeft}) // below the menu items
 	if a.screens[a.active].Title() != "Logs" {
 		t.Fatal("click below the menu switched screens")
 	}

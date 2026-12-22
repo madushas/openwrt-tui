@@ -12,6 +12,7 @@ import (
 	"math"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/madushakv/owrt-tui/internal/transport"
 )
@@ -120,6 +121,31 @@ package dropbear
 config dropbear
 	option Port '22'
 
+package pbr
+
+config policy 'work_vpn'
+	option name 'work via VPN'
+	option interface 'wg0'
+	list src_addr '192.168.1.50'
+	option enabled '1'
+
+package sqm
+
+config queue 'wan'
+	option enabled '1'
+	option interface 'wan'
+	option download '270000'
+	option upload '130000'
+	option qdisc 'cake'
+	option script 'piece_of_cake.qos'
+
+package adblock
+
+config adblock 'global'
+	option adb_enabled '1'
+	list adb_feed 'adaway'
+	list adb_feed 'adguard'
+
 package firewall
 
 config zone
@@ -217,6 +243,7 @@ func Router() *transport.Fake {
 	return (&transport.Fake{Name: "demo"}).
 		OnFunc("##owrt-metrics", metricsGen()).
 		On("##owrt-wifi-caps", wifiCaps).
+		On("##owrt-doctor", "##owrt-doctor\nok cmd uci\nok cmd ubus\nok cmd jsonfilter\nok cmd logread\nok cmd ip\nok cmd iw\nno cmd iwinfo\nok cmd nft\nok cmd crontab\nok file /etc/init.d/cron\nok cmd sysupgrade\nok cmd tar\nok cmd wg\nok cmd apk\nno cmd opkg\nok file /proc/net/nf_conntrack\nok file /etc/config/pbr\nok file /etc/config/adblock\nno file /etc/config/sqm\nok ubus network.wireless\nok ubus service\nno cmd uqmi\nno cmd mmcli\nno cmd gcom\nval uid 0\nval acct 1\nval nftset 0\n").
 		On("##overlay", "##overlay\noverlayfs:/overlay 14000 6000 7000 46% /overlay\n##release\n25.12.3\n##sshkeys\n1\n##cron\n0 4 * * * reboot\n*/15 * * * * /usr/bin/ddns_update.sh >> /root/ddns.log 2>&1\n##temp\n58000\n61000\n##now\n1790000100\n##wg\nwgok\nwg0\tpubkey-phone\t1790000050\n##wanip\n203.0.113.50\n##updev\nwan\n##lte\n{\"type\":\"lte\",\"rssi\":-78,\"rsrq\":-11,\"rsrp\":-108,\"snr\":4.2}\n").
 		OnFunc("##acct", trafficGen()).
 		On("##leases", "##leases\n1790000000 aa:bb:cc:00:00:01 192.168.1.50 pixel-8 01:aa\n1790000000 aa:bb:cc:00:00:02 192.168.1.51 laptop *\n1790000000 aa:bb:cc:00:00:04 192.168.1.60 printer *\n##neigh\n192.168.1.50 dev br-lan lladdr aa:bb:cc:00:00:01 REACHABLE\n192.168.1.51 dev br-lan lladdr aa:bb:cc:00:00:02 STALE\n192.168.1.60 dev br-lan lladdr aa:bb:cc:00:00:04 REACHABLE\n##sta phy0-ap0\nStation aa:bb:cc:00:00:01 (on phy0-ap0)\n\tinactive time:\t40 ms\n\trx bytes:\t5123456\n\ttx bytes:\t90654321\n\tsignal:  \t-52 [-52] dBm\n\tconnected time:\t3600 seconds\n").
@@ -235,12 +262,18 @@ func Router() *transport.Fake {
 		On("ubus call service list", services).
 		On("logread -l", logread).
 		On("apk list --installed", installed).
-		On("apk list --upgradeable", upgradable).
+		On("apk list --upgradable", upgradable).
 		On("apk search", search).
 		On("apk info --all", "wireguard-tools-1.0.20250521-r1 description:\nWireGuard userspace control program (wg)\n").
 		On("apk add --simulate", "(1/2) Installing kmod-wireguard (6.12.74-r1)\n(2/2) Installing wireguard-tools (1.0.20250521-r1)\nOK: 48 MiB in 291 packages\n").
 		On("apk del --simulate", "(1/1) Purging wireguard-tools (1.0.20250521-r1)\nOK: 47 MiB in 290 packages\n").
 		On("ping -c", ping).
+		OnFunc("wg show all dump", func(string, string) transport.Result {
+			now := time.Now().Unix()
+			return transport.Result{Stdout: "wg0\tDEMOpriv\tDEMOpub\t51820\toff\n" +
+				"wg0\tPUBLICpublicPUBLICpublicPUBLICpublic0000=\t(none)\t198.51.100.10:51820\t10.9.0.2/32\t" +
+				fmt.Sprint(now-15) + "\t1234\t5678\toff\n"}
+		}).
 		On("traceroute", "traceroute to 1.1.1.1\n 1  192.168.1.254  0.9 ms\n 2  100.64.0.1  4.1 ms\n 3  1.1.1.1  9.6 ms\n").
 		On("nslookup", "Server:\t\t127.0.0.1\nName:\texample.com\nAddress: 93.184.216.34\n")
 }
@@ -420,9 +453,9 @@ func demoBackup() string {
 	zw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(zw)
 	body := []byte("config interface 'lan'\n")
-	tw.WriteHeader(&tar.Header{Name: "etc/config/network", Mode: 0o600, Size: int64(len(body))})
-	tw.Write(body)
-	tw.Close()
-	zw.Close()
-	return base64.StdEncoding.EncodeToString(buf.Bytes()) + "\n"
+	_ = tw.WriteHeader(&tar.Header{Name: "etc/config/network", Mode: 0o600, Size: int64(len(body))})
+	_, _ = tw.Write(body)
+	_ = tw.Close()
+	_ = zw.Close()
+	return "##b64\n" + base64.StdEncoding.EncodeToString(buf.Bytes()) + "\n"
 }

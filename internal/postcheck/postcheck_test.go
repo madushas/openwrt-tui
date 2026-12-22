@@ -1,18 +1,24 @@
 package postcheck
 
 import (
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"reflect"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseAndHealthy(t *testing.T) {
-	r := Parse("##owrt-postcheck\ndefault_route=ok\ngateway=fail\ndns=ok\nwg_eduvpn=42\nwg_old=never\nproc_dnsmasq=ok\njunk line\nbad=a b\n")
+	r := Parse("##owrt-postcheck\ndefault_route=ok\ngateway=fail\ndns=ok\nwg_vpn=42\nwg_old=never\nproc_dnsmasq=ok\njunk line\nbad=a b\n")
 	if len(r) != 6 {
 		t.Fatalf("%v", r)
 	}
-	if !Healthy("wg_eduvpn", "42") || Healthy("wg_eduvpn", "900") || Healthy("wg_old", "never") || Healthy("gateway", "fail") {
+	if !Healthy("wg_vpn", "42") || Healthy("wg_vpn", "900") || Healthy("wg_old", "never") || Healthy("gateway", "fail") {
 		t.Fatal("Healthy wrong")
 	}
 	if r.Passing() != 4 {
@@ -21,13 +27,13 @@ func TestParseAndHealthy(t *testing.T) {
 }
 
 func TestRegressions(t *testing.T) {
-	before := Result{"default_route": "ok", "gateway": "ok", "dns": "ok", "wg_eduvpn": "30", "proc_dropbear": "ok", "proc_uhttpd": "fail"}
-	same := Result{"default_route": "ok", "gateway": "ok", "dns": "ok", "wg_eduvpn": "100", "proc_dropbear": "ok", "proc_uhttpd": "fail"}
+	before := Result{"default_route": "ok", "gateway": "ok", "dns": "ok", "wg_vpn": "30", "proc_dropbear": "ok", "proc_uhttpd": "fail"}
+	same := Result{"default_route": "ok", "gateway": "ok", "dns": "ok", "wg_vpn": "100", "proc_dropbear": "ok", "proc_uhttpd": "fail"}
 	if got := Regressions(before, same); len(got) != 0 {
 		t.Fatalf("a check that already failed was blamed on the change: %v", got)
 	}
-	worse := Result{"default_route": "ok", "gateway": "fail", "wg_eduvpn": "never", "proc_dropbear": "ok"}
-	want := []string{"DNS answers: no answer", "WireGuard eduvpn: no handshake", "gateway reachable: failed"}
+	worse := Result{"default_route": "ok", "gateway": "fail", "wg_vpn": "never", "proc_dropbear": "ok"}
+	want := []string{"DNS answers: no answer", "WireGuard vpn: no handshake", "gateway reachable: failed"}
 	if got := Regressions(before, worse); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v", got)
 	}
@@ -42,5 +48,43 @@ func TestScriptIsValidShellAndOnlyReads(t *testing.T) {
 		if strings.Contains(Script, bad) {
 			t.Fatalf("script contains %q", bad)
 		}
+	}
+}
+
+// A tunnel with several peers is judged by its newest handshake, and an
+// interface whose name contains underscores survives the parser.
+func TestScriptAggregatesPeersPerInterface(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX shell")
+	}
+	bin := t.TempDir()
+	stub := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now().Unix()
+	stub("ip", "echo 'default via 192.0.2.1 dev wan'\n")
+	stub("ping", "exit 0\n")
+	stub("nslookup", "exit 0\n")
+	stub("pidof", "exit 0\n")
+	stub("wg", fmt.Sprintf("echo 'wg_home p1 %d'\necho 'wg_home p2 %d'\necho 'wg_other p3 0'\n", now-100, now-10))
+	c := exec.Command("sh", "-c", Script)
+	c.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	out, err := c.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Parse(string(out))
+	if n := strings.Count(string(out), "wg_wg_home="); n != 1 {
+		t.Fatalf("%d lines for one interface:\n%s", n, out)
+	}
+	age, err := strconv.Atoi(r["wg_wg_home"])
+	if err != nil || age < 0 || age > 20 {
+		t.Fatalf("newest handshake not used: %q (err %v)", r["wg_wg_home"], err)
+	}
+	if r["wg_wg_other"] != "never" {
+		t.Fatalf("a peer that never handshaked = %q", r["wg_wg_other"])
 	}
 }

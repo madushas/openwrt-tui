@@ -179,8 +179,8 @@ func TestServerRefusals(t *testing.T) {
 		t.Fatal("port already open accepted")
 	}
 	// a client connection is not a server
-	cl := withNet("\nconfig interface 'eduvpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.2.0.2/32'\n")
-	if _, _, _, err := AddPeer(Peer{Iface: "eduvpn", Name: "p", Endpoint: "a.b:1"}, cfgs(t, cl)); err == nil {
+	cl := withNet("\nconfig interface 'vpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.2.0.2/32'\n")
+	if _, _, _, err := AddPeer(Peer{Iface: "vpn", Name: "p", Endpoint: "a.b:1"}, cfgs(t, cl)); err == nil {
 		t.Fatal("peer added to a client interface")
 	}
 	for _, ep := range []string{"nohost", "host:0", ":51820", "bad host:51820", "a;b:1"} {
@@ -190,8 +190,17 @@ func TestServerRefusals(t *testing.T) {
 	}
 }
 
+func TestServerRefusesGeneratedSectionCollisions(t *testing.T) {
+	for _, sec := range []string{"wgs_lan", "wgs_wan", "wgs_in"} {
+		raw := base + "\nconfig forwarding '" + sec + "'\n\toption src 'x'\n"
+		if _, _, err := NewServer(Server{Name: "wgs", Port: 51820, Address: "10.8.0.1/24"}, cfgs(t, raw)); err == nil || !strings.Contains(err.Error(), sec) {
+			t.Errorf("%s: collision accepted or not named: %v", sec, err)
+		}
+	}
+}
+
 func TestClient(t *testing.T) {
-	c := cfgs(t, withNet("\nconfig interface 'eduvpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.2.0.2/32'\n"))
+	c := cfgs(t, withNet("\nconfig interface 'vpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.2.0.2/32'\n"))
 	_, peerPub, _ := GenKey()
 	ch, pub, warn, err := NewClient(Client{Name: "provider", Address: "10.5.0.2/32", PeerPub: peerPub, Endpoint: "vpn.example.net:51820", FullTun: true}, c)
 	if err != nil {
@@ -201,7 +210,7 @@ func TestClient(t *testing.T) {
 	if CheckKey(pub) != nil {
 		t.Fatal("no public key returned for the provider")
 	}
-	if len(warn) != 1 || !strings.Contains(warn[0], "eduvpn") {
+	if len(warn) != 1 || !strings.Contains(warn[0], "vpn") {
 		t.Fatalf("no warning about the competing default route: %v", warn)
 	}
 	var masq, port string
@@ -219,11 +228,67 @@ func TestClient(t *testing.T) {
 	for name, cl := range map[string]Client{
 		"peer key": {Name: "p1", Address: "10.5.0.2/32", PeerPub: "nope", Endpoint: "a.b:1"},
 		"address":  {Name: "p1", Address: "10.5.0.2", PeerPub: peerPub, Endpoint: "a.b:1"},
-		"exists":   {Name: "eduvpn", Address: "10.5.0.2/32", PeerPub: peerPub, Endpoint: "a.b:1"},
+		"exists":   {Name: "vpn", Address: "10.5.0.2/32", PeerPub: peerPub, Endpoint: "a.b:1"},
 		"priv":     {Name: "p1", Address: "10.5.0.2/32", PeerPub: peerPub, Endpoint: "a.b:1", PrivateKey: "bad"},
 	} {
 		if _, _, _, err := NewClient(cl, c); err == nil {
 			t.Errorf("%s accepted", name)
 		}
+	}
+}
+
+// A split tunnel must route the networks it is given; a /32 address with no
+// list would route only the router's own VPN address.
+func TestClientSplitTunnel(t *testing.T) {
+	c := cfgs(t, withNet("\nconfig interface 'vpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.2.0.2/32'\n"))
+	_, peerPub, _ := GenKey()
+	base := Client{Name: "split", Address: "10.5.0.2/32", PeerPub: peerPub, Endpoint: "vpn.example.net:51820"}
+	if _, _, _, err := NewClient(base, c); err == nil || !strings.Contains(err.Error(), "routes nothing") {
+		t.Fatalf("a /32 split tunnel was accepted: %v", err)
+	}
+	withNets := base
+	withNets.Routed = "10.0.0.0/8, 192.168.50.0/24"
+	ch, _, _, err := NewClient(withNets, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, x := range ch {
+		if x.Option == "allowed_ips" {
+			got = append(got, x.Value)
+		}
+	}
+	if strings.Join(got, " ") != "10.0.0.0/8 192.168.50.0/24" {
+		t.Fatalf("allowed_ips = %v", got)
+	}
+	bad := base
+	bad.Address, bad.Routed = "10.5.0.2/24", "not-a-network"
+	if _, _, _, err := NewClient(bad, c); err == nil {
+		t.Fatal("an invalid routed network was accepted")
+	}
+}
+
+// The VPN address is added to an interface: overlapping the LAN would make it
+// fail to start or shadow local routing.
+func TestClientAddressCannotOverlapTheLAN(t *testing.T) {
+	c := cfgs(t, withNet("\nconfig interface 'lan'\n\toption proto 'static'\n\toption ipaddr '192.168.1.1'\n\toption netmask '255.255.255.0'\n"))
+	_, peerPub, _ := GenKey()
+	_, _, _, err := NewClient(Client{Name: "p", Address: "192.168.1.50/24", PeerPub: peerPub, Endpoint: "a.b:1"}, c)
+	if err == nil || !strings.Contains(err.Error(), "overlaps") {
+		t.Fatalf("an overlapping VPN address was accepted: %v", err)
+	}
+}
+
+func TestAddPeerNeverUsesTheBroadcastAddress(t *testing.T) {
+	raw := "package network\n\nconfig interface 'srv'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.8.0.1/30'\n\nconfig wireguard_srv 'p1'\n\toption public_key 'AAAA'\n\tlist allowed_ips '10.8.0.2/32'\n"
+	if _, _, _, err := AddPeer(Peer{Iface: "srv", Name: "new", Endpoint: "a.b:1"}, cfgs(t, raw)); err == nil {
+		t.Fatal("assigned the broadcast address of a /30")
+	}
+}
+
+func TestAddPeerRefusesAnExistingSectionName(t *testing.T) {
+	raw := "package network\n\nconfig interface 'srv'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.8.0.1/24'\n\nconfig wireguard_srv 'peer_srv_my_dev'\n\toption public_key 'AAAA'\n\tlist allowed_ips '10.8.0.9/32'\n"
+	if _, _, _, err := AddPeer(Peer{Iface: "srv", Name: "my-dev", Endpoint: "a.b:1"}, cfgs(t, raw)); err == nil {
+		t.Fatal("overwrote an existing peer section")
 	}
 }

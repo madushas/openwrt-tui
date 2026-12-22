@@ -13,6 +13,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/madushakv/owrt-tui/internal/discover"
+	"github.com/madushakv/owrt-tui/internal/profiles"
 	"github.com/madushakv/owrt-tui/internal/session"
 	"github.com/madushakv/owrt-tui/internal/sshcheck"
 	"github.com/madushakv/owrt-tui/internal/transport"
@@ -34,6 +35,7 @@ type Sys struct {
 	KeygenCmd  func(path string) *exec.Cmd
 	InstallCmd func(target string, extra []string, pub string) (*exec.Cmd, error)
 	SaveHost   func(h discover.HostEntry) error
+	Profiles   func() []profiles.Profile // saved routers (nil = none)
 }
 
 func defaultSys() *Sys {
@@ -54,6 +56,14 @@ func defaultSys() *Sys {
 		KeygenCmd:  sshcheck.KeygenCmd,
 		InstallCmd: sshcheck.InstallCmd,
 		SaveHost:   func(h discover.HostEntry) error { return discover.AppendHost(filepath.Join(sshDir, "config"), h) },
+		Profiles: func() []profiles.Profile {
+			st, err := profiles.Open()
+			if err != nil {
+				return nil
+			}
+			ps, _ := st.List()
+			return ps
+		},
 	}
 }
 
@@ -81,7 +91,7 @@ const (
 	stSave
 )
 
-type cand struct{ label, target, note, origin string }
+type cand struct{ label, target, note, origin, identity, port string }
 
 type connect struct {
 	ctx  context.Context
@@ -108,7 +118,6 @@ type connect struct {
 	pendingS    *session.Session
 	pendingT    transport.Transport
 	saveEntry   discover.HostEntry
-	hosts       []string
 	w, h        int
 	gatewayNote string
 	newKey      string // path of the key being generated
@@ -188,8 +197,23 @@ func (c *connect) Init() tea.Cmd {
 	}
 	return func() tea.Msg {
 		var cs []cand
+		if c.sys.Profiles != nil {
+			for _, p := range c.sys.Profiles() {
+				note := p.Target
+				if p.Note != "" {
+					note += "  " + p.Note
+				}
+				cs = append(cs, cand{label: p.Name, target: p.Target, note: "saved router: " + note, origin: "profile", identity: p.Identity, port: p.Port})
+			}
+		}
 		for _, r := range c.sys.Recent() {
-			cs = append(cs, cand{label: r, target: r, note: "last used", origin: "recent"})
+			dup := false
+			for _, x := range cs {
+				dup = dup || x.target == r
+			}
+			if !dup { // a saved router with the same target already covers it
+				cs = append(cs, cand{label: r, target: r, note: "last used", origin: "recent"})
+			}
 		}
 		var gwErr error
 		if gw, err := c.sys.Gateway(); err == nil {
@@ -226,7 +250,7 @@ func (c *connect) try(target string) tea.Cmd {
 			return tryDoneMsg{gen: gen, target: target, err: err}
 		}
 		// Retrying is only safe when nothing can change on the router.
-		var tt transport.Transport = t
+		tt := transport.Transport(t)
 		if !write {
 			tt = transport.Retry{T: t, Attempts: 1}
 		}
@@ -234,7 +258,7 @@ func (c *connect) try(target string) tea.Cmd {
 		defer cancel()
 		s, err := session.Connect(ctx, tt, !write)
 		if err != nil {
-			tt.Close()
+			_ = tt.Close()
 			return tryDoneMsg{gen: gen, target: target, err: err}
 		}
 		return tryDoneMsg{gen: gen, target: target, s: s, t: tt}
@@ -319,7 +343,7 @@ func (c *connect) setKey(k discover.Key) {
 func (c *connect) tryDone(m tryDoneMsg) tea.Cmd {
 	if m.gen != c.gen {
 		if m.t != nil {
-			m.t.Close() // a stale attempt the user already left
+			_ = m.t.Close() // a stale attempt the user already left
 		}
 		return nil
 	}
@@ -389,7 +413,7 @@ func (c *connect) done() tea.Cmd {
 
 func (c *connect) closePending() {
 	if c.pendingT != nil {
-		c.pendingT.Close()
+		_ = c.pendingT.Close()
 		c.pendingT, c.pendingS = nil, nil
 	}
 }
@@ -429,6 +453,9 @@ func (c *connect) key(m tea.KeyPressMsg) tea.Cmd {
 				return c.startManual("")
 			}
 			c.origin = cd.origin
+			if cd.origin == "profile" {
+				c.identity, c.opts.Port = cd.identity, cd.port
+			}
 			return c.try(cd.target)
 		}
 	case stManual:
@@ -471,7 +498,7 @@ func (c *connect) key(m tea.KeyPressMsg) tea.Cmd {
 			return c.startManual(c.target)
 		case "a":
 			c.backToPick()
-		case "w":
+		case "k":
 			if c.failKind == sshcheck.AuthDenied {
 				c.keys = c.sys.Keys()
 				c.cur, c.st = 0, stWizKey
@@ -539,12 +566,26 @@ func (c *connect) View(w, h int) string {
 	case stPick:
 		line("Which router do you want to manage?")
 		b.WriteString("\n")
-		for i, cd := range c.cands {
+		// Keep the list inside the terminal: the selected entry must always
+		// be visible, since enter connects to it.
+		rows := max0(h - 8)
+		if rows < 1 {
+			rows = 1
+		}
+		lo, hi := window(len(c.cands), c.cur, rows)
+		if lo > 0 {
+			b.WriteString(" " + sDim.Render(fmt.Sprintf("… %d more above", lo)) + "\n")
+		}
+		for i := lo; i < hi; i++ {
+			cd := c.cands[i]
 			row := fmt.Sprintf("  %-26s %s", cd.label, sDim.Render(cd.note))
 			if i == c.cur {
 				row = sSel.Render(clip(stripPad(fmt.Sprintf("  %-26s %s", cd.label, cd.note)), w))
 			}
 			b.WriteString(row + "\n")
+		}
+		if hi < len(c.cands) {
+			b.WriteString(" " + sDim.Render(fmt.Sprintf("… %d more below", len(c.cands)-hi)) + "\n")
 		}
 		if c.gatewayNote != "" {
 			b.WriteString("\n " + sDim.Render(c.gatewayNote) + "\n")
@@ -653,7 +694,7 @@ func (c *connect) Keys() string {
 		return "y save and continue  n cancel"
 	case stFail:
 		if c.failKind == sshcheck.AuthDenied {
-			return "w set up key login  r retry  e other address  a address list"
+			return "k set up key login  r retry  e other address  a address list"
 		}
 		if c.failKind == sshcheck.HostKeyChanged {
 			return "e other address  a address list"

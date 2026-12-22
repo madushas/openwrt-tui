@@ -32,6 +32,21 @@ func clip(s string, w int) string {
 	return lipgloss.NewStyle().MaxWidth(w).Render(s)
 }
 
+// clipEllipsis is clip that ends with "…" when something was cut, so a
+// one-line summary never stops mid-word without saying it was shortened.
+func clipEllipsis(s string, w int) string {
+	if w <= 0 {
+		return ""
+	}
+	if lipgloss.Width(s) <= w {
+		return s
+	}
+	if w == 1 {
+		return "…"
+	}
+	return clip(s, w-1) + "…"
+}
+
 // fitLines returns exactly h lines, each clipped to w, so a screen never
 // pushes the footer off the terminal.
 func fitLines(s string, w, h int) string {

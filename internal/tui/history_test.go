@@ -67,11 +67,16 @@ func TestApplyIsRecordedAndRestoreStagesTheUndo(t *testing.T) {
 	if err := a.env.Staged.Add(chgSet("dhcp", sec, "leasetime", "1h", old)); err != nil {
 		t.Fatal(err)
 	}
-	ent := a.env.snapshot(context.Background())
+	ent, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if ent == nil || !strings.Contains(ent.Configs["dhcp"], "leasetime '"+old+"'") {
 		t.Fatalf("snapshot missing the pre-change value: %+v", ent)
 	}
-	a.env.saveEntry(ent)
+	if err := a.env.saveEntry(ent); err != nil {
+		t.Fatal(err)
+	}
 	a.env.Staged.Clear()
 
 	pump(t, a, h.load())
@@ -87,14 +92,37 @@ func TestApplyIsRecordedAndRestoreStagesTheUndo(t *testing.T) {
 	}
 }
 
+func TestSnapshotIDsAreUnique(t *testing.T) {
+	withStore(t)
+	a := writeApp(t)
+	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
+	one, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if one == nil || two == nil || one.ID == two.ID {
+		t.Fatalf("snapshots in the same second shared an id: %+v %+v", one, two)
+	}
+}
+
 func TestHistoryFilesArePrivate(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix permission bits are not portable to Windows")
 	}
 	st := withStore(t)
 	a := writeApp(t)
-	a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
-	a.env.saveEntry(a.env.snapshot(context.Background()))
+	_ = a.env.Staged.Add(chgSet("dhcp", "lan", "leasetime", "2h", "12h"))
+	ent, err := a.env.snapshot(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.env.saveEntry(ent); err != nil {
+		t.Fatal(err)
+	}
 	fs, _ := os.ReadDir(st.Dir())
 	if len(fs) == 0 {
 		t.Fatal("nothing saved")
@@ -119,7 +147,7 @@ func TestDriftIsDetectedAndAcceptable(t *testing.T) {
 	}
 	b, _ := st.LoadBaseline()
 	b.Hashes["dhcp"] = "something-else"
-	st.SaveBaseline(b.Hashes)
+	_ = st.SaveBaseline(b.Hashes)
 	a.env.invalidate()
 	pump(t, a, a.env.checkDrift())
 	if len(h.drift) != 1 || h.drift[0] != "dhcp" {
@@ -140,7 +168,7 @@ func TestReadOnlyRestoreRefused(t *testing.T) {
 	a := newApp(t, true)
 	h := scr(a, "History").(*histScreen)
 	h.list = nil
-	_, cmd := h.key("r")
+	_, cmd := h.key("u")
 	if cmd == nil {
 		t.Fatal("no feedback")
 	}
@@ -156,7 +184,7 @@ func TestRestoreStagesTheReverseOfTheChange(t *testing.T) {
 	h := scr(a, "History").(*histScreen)
 	// snapshot says leasetime was 6h, router has the demo value: restore must stage a set back to 6h
 	snap := "package dhcp\n\nconfig dhcp 'lan'\n\toption interface 'lan'\n\toption leasetime '6h'\n"
-	a.env.store().Save(history.Entry{ID: "chg-20260101-000001", Summary: []string{"x"}, Configs: map[string]string{"dhcp": snap}})
+	_ = a.env.store().Save(history.Entry{ID: "chg-20260101-000001", Summary: []string{"x"}, Configs: map[string]string{"dhcp": snap}})
 	pump(t, a, h.restore("chg-20260101-000001"))
 	found := false
 	for _, c := range a.env.Staged.Items() {

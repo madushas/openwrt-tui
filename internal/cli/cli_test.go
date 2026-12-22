@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -134,6 +136,20 @@ func TestUsageErrors(t *testing.T) {
 	}
 }
 
+// A target is handed to ssh as an argument, so it must never be readable as an
+// ssh option.
+func TestTargetCannotBeAnSSHOption(t *testing.T) {
+	canary := filepath.Join(t.TempDir(), "canary")
+	var o, e bytes.Buffer
+	code := Run([]string{"-target", "-oProxyCommand=touch " + canary, "probe"}, &o, &e)
+	if code != 2 {
+		t.Fatalf("exit %d, want 2 (usage error): %s", code, e.String())
+	}
+	if _, err := os.Stat(canary); err == nil {
+		t.Fatal("the target was executed as an ssh option")
+	}
+}
+
 func TestSample(t *testing.T) {
 	code, out, errs := run(t, "sample")
 	if code != 0 {
@@ -143,6 +159,9 @@ func TestSample(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("sample output missing %q:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, "no sensor") {
+		t.Errorf("a missing temperature sensor should be omitted, not printed as a fake row:\n%s", out)
 	}
 	code, raw, _ := run(t, "sample", "-raw")
 	if code != 0 || !strings.Contains(raw, "##owrt-metrics") || !strings.Contains(raw, "##end") {
@@ -211,5 +230,20 @@ func TestVersionFlag(t *testing.T) {
 	var o, e bytes.Buffer
 	if code := Run([]string{"-version"}, &o, &e); code != 0 || !strings.HasPrefix(o.String(), "owrt-tui ") {
 		t.Fatalf("%d %q", code, o.String())
+	}
+}
+
+func TestDoctorReportsWhatIsMissingAndWhyItMatters(t *testing.T) {
+	code, out, _ := run(t, "doctor")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	for _, want := range []string{"MISSING   iwinfo", "[optional]", "ok        uci", "dnsmasq-full", "0 required"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "MISSING   opkg") {
+		t.Errorf("apk is present, so opkg must not be reported:\n%s", out)
 	}
 }

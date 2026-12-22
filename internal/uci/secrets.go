@@ -11,8 +11,10 @@ const MaskText = "********"
 var wepKey = regexp.MustCompile(`^key[1-4]$`)
 
 // IsSecret reports whether an option holds a secret that must be masked by
-// default: private and preshared keys, passwords, tokens and Wi-Fi passphrases.
-// Public keys are not secret.
+// default: private and preshared keys, passwords, tokens, PINs and Wi-Fi
+// passphrases. Public keys are not secret. When in doubt, err on the side of
+// masking: a wrongly masked value is a nuisance, a leaked one is permanent
+// (it is also written into the masked git export).
 func IsSecret(key string) bool {
 	k := strings.ToLower(key)
 	switch {
@@ -21,13 +23,13 @@ func IsSecret(key string) bool {
 	case k == "key" || wepKey.MatchString(k):
 		return true // wifi-iface passphrase and WEP keys
 	}
-	for _, suf := range []string{"_key", "_password", "_passwd", "_secret", "_token", "_psk"} {
+	for _, suf := range []string{"_key", "_password", "_passwd", "_passphrase", "_secret", "_token", "_psk", "_apikey", "_credential", "_credentials"} {
 		if strings.HasSuffix(k, suf) {
 			return true
 		}
 	}
 	switch k {
-	case "password", "passwd", "secret", "token", "psk", "auth_pass", "username_password":
+	case "password", "passwd", "passphrase", "secret", "token", "psk", "pin", "apikey", "auth_pass", "username_password", "credential", "credentials":
 		return true
 	}
 	return false

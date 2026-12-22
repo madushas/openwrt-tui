@@ -34,7 +34,7 @@ func (w *wifiScreen) Keys() string {
 	if w.form != nil {
 		return "enter edit  s stage  esc cancel"
 	}
-	return "enter edit  t enable/disable  g reload"
+	return "enter edit  t enable/disable  r reload"
 }
 
 type wifiMsg struct {
@@ -138,7 +138,11 @@ func (w *wifiScreen) key(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		w.cur = clampInt(w.cur-1, 0, len(w.rows())-1)
 	case "down", "j":
 		w.cur = clampInt(w.cur+1, 0, len(w.rows())-1)
-	case "g":
+	case "g", "home":
+		w.cur = 0
+	case "G", "end":
+		w.cur = clampInt(len(w.rows())-1, 0, len(w.rows())-1)
+	case "r":
 		w.e.invalidate()
 		return w, w.load()
 	case "enter", "e":
@@ -214,7 +218,7 @@ func (w *wifiScreen) stage(f *form) tea.Cmd {
 			return toastErr(err)
 		}
 	}
-	return toast("staged; review and apply on the Changes screen (c)")
+	return toast("staged; review and apply on the Changes screen (0)")
 }
 
 func (w *wifiScreen) toggle() (screen, tea.Cmd) {
@@ -234,7 +238,7 @@ func (w *wifiScreen) toggle() (screen, tea.Cmd) {
 	if err := w.e.Staged.Add(c); err != nil {
 		return w, toastErr(err)
 	}
-	return w, toast("staged; review and apply on the Changes screen (c)")
+	return w, toast("staged; review and apply on the Changes screen (0)")
 }
 
 func (w *wifiScreen) View(width, h int) string {

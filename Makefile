@@ -1,10 +1,13 @@
-.PHONY: build test vet fmt check vendor-charm release
+.PHONY: build test vet fmt lint check vendor-charm release
 
 build:
 	go build -o bin/owrt-tui ./cmd/owrt-tui
 
 test:
 	go test -race -count=1 ./...
+
+lint:
+	golangci-lint run ./...
 
 vet:
 	go vet ./...

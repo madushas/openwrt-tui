@@ -5,6 +5,7 @@ package transport
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -67,6 +68,29 @@ func commandCalls(t *testing.T, state string) int {
 		}
 	}
 	return n
+}
+
+func TestSSHStreamReportsScannerError(t *testing.T) {
+	dir := t.TempDir()
+	script := "#!/bin/sh\nhead -c 1200000 /dev/zero | tr '\\0' x\necho\n"
+	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	s, err := NewSSH("root@router", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	start := time.Now()
+	err = s.Stream(ctx, "logread -f", func(string) {})
+	if err == nil {
+		t.Fatal("an overlong output line must be reported instead of silently ending the stream")
+	}
+	if errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+		t.Fatalf("stream hung until the context deadline instead of reporting the scanner error: %v after %v", err, time.Since(start))
+	}
 }
 
 func TestSSHRunPassesCommandAndStdin(t *testing.T) {
@@ -140,7 +164,7 @@ type failingTransport struct {
 }
 
 func (f *failingTransport) Run(_ context.Context, _ string, _ io.Reader) (Result, error) {
-	f.calls.Add(1)
+	_ = f.calls.Add(1)
 	return Result{}, f.err
 }
 func (f *failingTransport) Describe() string { return "failing" }
@@ -167,5 +191,33 @@ func TestRetryStopsWhenContextEnds(t *testing.T) {
 	_, err := r.Run(ctx, "x", nil)
 	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Fatalf("must not sleep through cancellation: %v after %v", err, time.Since(start))
+	}
+}
+
+// Another local user could create the control-socket directory first; a
+// directory that is not private must be refused, not used.
+func TestControlDirMustBePrivate(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dir := filepath.Join(tmp, fmt.Sprintf("owrt-tui-%d", os.Getuid()))
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSSH("router", true); err == nil {
+		t.Fatal("a world-writable control directory was accepted")
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewSSH("router", true); err != nil {
+		t.Fatalf("a private control directory was refused: %v", err)
 	}
 }

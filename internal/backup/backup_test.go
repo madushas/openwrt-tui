@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,28 +14,45 @@ import (
 	"time"
 )
 
-func archive(t *testing.T, files ...string) string {
+func archiveBytes(t *testing.T, files ...string) []byte {
+	t.Helper()
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(zw)
 	for _, f := range files {
-		tw.WriteHeader(&tar.Header{Name: f, Mode: 0o600, Size: 3})
-		tw.Write([]byte("abc"))
+		_ = tw.WriteHeader(&tar.Header{Name: f, Mode: 0o600, Size: 3})
+		_, _ = tw.Write([]byte("abc"))
 	}
-	tw.Close()
-	zw.Close()
-	return base64.StdEncoding.EncodeToString(buf.Bytes())
+	_ = tw.Close()
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
+func archive(t *testing.T, files ...string) string {
+	t.Helper()
+	return "##b64\n" + base64.StdEncoding.EncodeToString(archiveBytes(t, files...))
 }
 
 func TestDecode(t *testing.T) {
-	b64 := archive(t, "etc/config/network", "etc/passwd")
-	if _, err := Decode(b64[:60] + "\n" + b64[60:]); err != nil {
+	raw := base64.StdEncoding.EncodeToString(archiveBytes(t, "etc/config/network", "etc/passwd"))
+	if _, err := Decode("##b64\n" + raw[:40] + "\n" + raw[40:]); err != nil {
+		t.Fatal(err)
+	}
+	// A router without base64 sends hexdump output instead.
+	if _, err := Decode("##hex\n" + hex.EncodeToString(archiveBytes(t, "etc/config/network"))); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Decode(archive(t, "etc/passwd")); err == nil {
 		t.Fatal("accepted an archive without /etc/config")
 	}
-	for _, bad := range []string{"", "!!!", base64.StdEncoding.EncodeToString([]byte("not gzip"))} {
+	for _, bad := range []string{
+		"",
+		"!!!",
+		"##b64\n!!!",
+		"##b64\n" + base64.StdEncoding.EncodeToString([]byte("not gzip")),
+		"##hex\nzz",
+		"##hex\n" + hex.EncodeToString([]byte("not gzip")),
+	} {
 		if _, err := Decode(bad); err == nil {
 			t.Errorf("accepted %q", bad)
 		}

@@ -55,9 +55,23 @@ func newForm(title string, fields ...*field) *form {
 	in := textinput.New()
 	in.Prompt = ""
 	for _, f := range fields {
+		if f.Kind == kBool {
+			f.Value = normalizeBool(f.Value)
+		}
 		f.Orig = f.Value
 	}
 	return &form{Title: title, fields: fields, in: in}
+}
+
+// normalizeBool turns the values OpenWrt configs use for booleans into the
+// form's canonical "1" / "" representation.
+func normalizeBool(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "yes", "on":
+		return "1"
+	default:
+		return ""
+	}
 }
 
 // Capturing is true while a text field has focus.
@@ -174,6 +188,9 @@ func (f *form) Update(m tea.KeyPressMsg) tea.Cmd {
 				fl.Value = ""
 			}
 		case kChoice:
+			if len(fl.Choices) == 0 {
+				return nil
+			}
 			i := 0
 			for j, c := range fl.Choices {
 				if c == fl.Value {

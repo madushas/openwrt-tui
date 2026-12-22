@@ -40,11 +40,10 @@ type tasksScreen struct {
 	cfgs    []uci.Config
 	form    *form
 	running string
-	err     error
 
 	info     []string
 	qrc      *qr.Code
-	saveConf string // client config text the user can save with w
+	saveConf string // client config text the user can save with s
 	saveName string
 	after    func() tea.Cmd
 	note     []string // why a wizard could not open, shown instead of nothing
@@ -57,9 +56,9 @@ func (t *tasksScreen) Capturing() bool { return t.form != nil || t.info != nil }
 func (t *tasksScreen) Keys() string {
 	if t.info != nil {
 		if t.saveConf != "" {
-			return "w save this config as a file  any other key to continue"
+			return "s save this config as a file  enter/esc close"
 		}
-		return "any key to continue"
+		return "enter/esc close"
 	}
 	if t.form != nil {
 		return "enter edit  s stage/run  esc cancel"
@@ -102,11 +101,15 @@ func (t *tasksScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			t.cur = clampInt(t.cur-1, 0, len(taskList)-1)
 		case "down", "j":
 			t.cur = clampInt(t.cur+1, 0, len(taskList)-1)
+		case "g", "home":
+			t.cur = 0
+		case "G", "end":
+			t.cur = len(taskList) - 1
 		case "enter":
-			if t.e.S.ReadOnly {
+			key := taskList[t.cur].key
+			if t.e.S.ReadOnly && key != "backup" && key != "firmware" {
 				return t, toast("read-only mode: start with -write to use tasks")
 			}
-			key := taskList[t.cur].key
 			switch key {
 			case "backup", "upgrade":
 				return t, t.runAction(key)

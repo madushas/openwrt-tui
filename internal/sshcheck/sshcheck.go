@@ -155,11 +155,21 @@ func ParseG(out string) (host, port, known string) {
 			port = v
 		case "userknownhostsfile":
 			if known == "" {
-				known = strings.Fields(v)[0]
+				if f := strings.Fields(v); len(f) > 0 {
+					known = f[0]
+				}
 			}
 		}
 	}
 	return
+}
+
+func disabledKnownHosts(p string) bool {
+	switch strings.ToLower(strings.TrimSpace(p)) {
+	case "", "none", "/dev/null":
+		return true
+	}
+	return false
 }
 
 func expandHome(p string) string {
@@ -208,6 +218,9 @@ func Scan(ctx context.Context, target string, extra []string) (HostKey, error) {
 	if known == "" {
 		known = "~/.ssh/known_hosts"
 	}
+	if disabledKnownHosts(known) {
+		return HostKey{}, fmt.Errorf("ssh config disables known_hosts (UserKnownHostsFile %s); enable it or add the host key manually before connecting", known)
+	}
 	sargs := []string{"-T", "5", "-p", port, host}
 	sout, err := output(ctx, "", "ssh-keyscan", sargs...)
 	if err != nil && strings.TrimSpace(sout) == "" {
@@ -235,6 +248,9 @@ func (h HostKey) Pin() error {
 	if h.Line == "" || strings.ContainsAny(h.Line, "\r\n") || h.KnownHosts == "" {
 		return errors.New("nothing to pin")
 	}
+	if disabledKnownHosts(h.KnownHosts) {
+		return errors.New("ssh config disables known_hosts; cannot save the host key")
+	}
 	if err := os.MkdirAll(filepath.Dir(h.KnownHosts), 0o700); err != nil {
 		return err
 	}
@@ -243,7 +259,7 @@ func (h HostKey) Pin() error {
 		return err
 	}
 	if _, err := f.WriteString(h.Line + "\n"); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	return f.Close()

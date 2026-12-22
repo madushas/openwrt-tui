@@ -15,7 +15,7 @@ func (APK) Name() string             { return "apk" }
 func (APK) CmdUpdate() string        { return "apk update" }
 func (APK) CmdListInstalled() string { return "apk list --installed" }
 func (APK) CmdListUpgradable() string {
-	return "apk list --upgradeable"
+	return "apk list --upgradable" // the spelling apk documents (3.0.5 also accepts --upgradeable)
 }
 
 func (APK) CmdSearch(p string) (string, error) {

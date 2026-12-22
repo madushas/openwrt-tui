@@ -66,12 +66,12 @@ func (s *Store) write(name string, v any) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }()
 	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
 		return err
 	}
 	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
@@ -87,6 +87,9 @@ func (s *Store) Save(e Entry) error {
 	}
 	if e.Time.IsZero() {
 		e.Time = time.Now().UTC()
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, e.ID+".json")); err == nil {
+		return fmt.Errorf("history entry %q already exists", e.ID)
 	}
 	if err := s.write(e.ID+".json", e); err != nil {
 		return err

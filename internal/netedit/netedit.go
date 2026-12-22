@@ -76,7 +76,8 @@ func usedPrefixes(nw uci.Config) map[netip.Prefix]string {
 		if s.Type != "interface" {
 			continue
 		}
-		for _, a := range fields(s, "ipaddr") {
+		// ipaddr/netmask is the classic form; addresses is the modern one.
+		for _, a := range append(fields(s, "ipaddr"), fields(s, "addresses")...) {
 			var p netip.Prefix
 			if strings.Contains(a, "/") {
 				pp, err := netip.ParsePrefix(a)
@@ -123,6 +124,18 @@ func NewInterface(p Interface, cfgs []uci.Config) ([]changes.Change, error) {
 	}
 	if _, exists := nw.Section(p.Name); exists {
 		return nil, fmt.Errorf("an interface or section named %q already exists", p.Name)
+	}
+	if p.DHCP {
+		if d, ok := find(cfgs, "dhcp"); ok {
+			if _, exists := d.Section(p.Name); exists {
+				return nil, fmt.Errorf("a DHCP pool named %q already exists", p.Name)
+			}
+			for _, s := range d.Sections {
+				if s.Type == "dhcp" && opt(s, "interface") == p.Name {
+					return nil, fmt.Errorf("a DHCP pool for %q already exists (%s)", p.Name, s.Ref())
+				}
+			}
+		}
 	}
 	valid := false
 	for _, x := range Protos {
@@ -231,12 +244,31 @@ func DeleteInterface(name string, cfgs []uci.Config) ([]changes.Change, []string
 			if z.Type != "zone" {
 				continue
 			}
-			for _, v := range func() []string { o, _ := z.Option("network"); return o.Values }() {
-				if v == name {
-					out = append(out, changes.Change{Op: changes.OpDelList, Config: "firewall", Section: z.Ref(), Option: "network", Value: name})
-				} else if strings.Contains(" "+v+" ", " "+name+" ") {
-					warn = append(warn, fmt.Sprintf("zone %s lists %q inside a combined entry %q; edit it by hand", opt(z, "name"), name, v))
+			o, _ := z.Option("network")
+			for _, v := range o.Values {
+				parts := strings.Fields(v)
+				has := false
+				for _, p := range parts {
+					if p == name {
+						has = true
+					}
 				}
+				if !has {
+					continue
+				}
+				if len(parts) == 1 { // the entry is just the interface
+					out = append(out, changes.Change{Op: changes.OpDelList, Config: "firewall", Section: z.Ref(), Option: "network", Value: v})
+					continue
+				}
+				// A combined entry ('lan iot'): replace it with the rest.
+				var rest []string
+				for _, p := range parts {
+					if p != name {
+						rest = append(rest, p)
+					}
+				}
+				out = append(out, changes.Change{Op: changes.OpDelList, Config: "firewall", Section: z.Ref(), Option: "network", Value: v})
+				out = append(out, changes.Change{Op: changes.OpAddList, Config: "firewall", Section: z.Ref(), Option: "network", Value: strings.Join(rest, " ")})
 			}
 		}
 	}

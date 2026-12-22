@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/madushakv/owrt-tui/internal/changes"
 	"github.com/madushakv/owrt-tui/internal/discover"
 	"github.com/madushakv/owrt-tui/internal/gitexport"
 	"github.com/madushakv/owrt-tui/internal/history"
@@ -37,17 +38,18 @@ func (e *env) store() *history.Store {
 }
 
 // snapshot captures the pre-change text of every config the staged set
-// touches. Best effort: no snapshot only means the change cannot be undone.
-func (e *env) snapshot(ctx context.Context) *history.Entry {
+// touches. An error means the change cannot be undone from History, which the
+// caller should tell the user about (it still applies the change).
+func (e *env) snapshot(ctx context.Context) (*history.Entry, error) {
 	if e.store() == nil {
-		return nil
+		return nil, errors.New("the history store could not be opened")
 	}
 	cfgs, err := e.S.LoadUCI(ctx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	ent := &history.Entry{
-		ID:      "chg-" + time.Now().UTC().Format("20060102-150405"),
+		ID:      changes.NewPlanID(),
 		Time:    time.Now().UTC(),
 		Configs: map[string]string{},
 	}
@@ -61,13 +63,17 @@ func (e *env) snapshot(ctx context.Context) *history.Entry {
 			}
 		}
 	}
-	return ent
+	return ent, nil
 }
 
-func (e *env) saveEntry(ent *history.Entry) {
-	if ent != nil && e.store() != nil {
-		_ = e.store().Save(*ent)
+func (e *env) saveEntry(ent *history.Entry) error {
+	if ent == nil {
+		return errors.New("there is no configuration snapshot")
 	}
+	if e.store() == nil {
+		return errors.New("the history store could not be opened")
+	}
+	return e.store().Save(*ent)
 }
 
 // ---- state sync: baseline + git export ----
@@ -131,13 +137,12 @@ func (e *env) checkDrift() tea.Cmd {
 type gotoMsg struct{ title string }
 
 type histScreen struct {
-	e       *env
-	list    []history.Entry
-	cur     int
-	detail  bool
-	err     error
-	drift   []string
-	loadErr string
+	e      *env
+	list   []history.Entry
+	cur    int
+	detail bool
+	err    error
+	drift  []string
 }
 
 func newHistory(e *env) *histScreen { return &histScreen{e: e} }
@@ -145,11 +150,11 @@ func newHistory(e *env) *histScreen { return &histScreen{e: e} }
 func (h *histScreen) Title() string   { return "History" }
 func (h *histScreen) Capturing() bool { return false }
 func (h *histScreen) Keys() string {
-	k := "enter details  r restore this change"
+	k := "enter details  u restore this change"
 	if len(h.drift) > 0 {
 		k += "  a accept outside changes"
 	}
-	return k + "  g reload"
+	return k + "  r reload"
 }
 
 type histMsg struct {
@@ -214,13 +219,17 @@ func (h *histScreen) key(k string) (screen, tea.Cmd) {
 		h.cur = clampInt(h.cur+1, 0, len(h.list)-1)
 	case "enter":
 		h.detail = !h.detail
-	case "g":
+	case "g", "home":
+		h.cur = 0
+	case "G", "end":
+		h.cur = clampInt(len(h.list)-1, 0, len(h.list)-1)
+	case "r":
 		return h, h.load()
 	case "a":
 		if len(h.drift) > 0 {
 			return h, h.e.syncState()
 		}
-	case "r":
+	case "u":
 		if h.e.S.ReadOnly {
 			return h, toast("read-only mode: start with -write to restore")
 		}

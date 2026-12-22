@@ -122,6 +122,53 @@ func Nslookup(ctx context.Context, t transport.Transport, name, server string) (
 	return res.Stdout, nil
 }
 
+// CheckResult is one line of the full network check.
+type CheckResult struct {
+	Name    string
+	OK      bool
+	Summary string
+}
+
+// RunChecks answers the common "is my internet healthy?" question: gateway
+// reachability, external reachability and router DNS resolution.
+func RunChecks(ctx context.Context, t transport.Transport, gateway, target, dnsName string) []CheckResult {
+	out := make([]CheckResult, 0, 3)
+	if gateway == "" {
+		out = append(out, CheckResult{Name: "gateway", Summary: "no default gateway detected"})
+	} else {
+		r, err := Ping(ctx, t, gateway, 3)
+		if err != nil {
+			out = append(out, CheckResult{Name: "gateway", Summary: err.Error()})
+		} else {
+			out = append(out, CheckResult{
+				Name: "gateway", OK: r.Received > 0,
+				Summary: fmt.Sprintf("%s · %d/%d · %d%% loss · avg %.1f ms", gateway, r.Received, r.Sent, r.LossPct, r.Avg),
+			})
+		}
+	}
+	if target == "" {
+		target = "1.1.1.1"
+	}
+	r, err := Ping(ctx, t, target, 3)
+	if err != nil {
+		out = append(out, CheckResult{Name: "internet", Summary: err.Error()})
+	} else {
+		out = append(out, CheckResult{
+			Name: "internet", OK: r.Received > 0,
+			Summary: fmt.Sprintf("%s · %d/%d · %d%% loss · avg %.1f ms", target, r.Received, r.Sent, r.LossPct, r.Avg),
+		})
+	}
+	if dnsName == "" {
+		dnsName = "openwrt.org"
+	}
+	if _, err := Nslookup(ctx, t, dnsName, ""); err != nil {
+		out = append(out, CheckResult{Name: "dns", Summary: err.Error()})
+	} else {
+		out = append(out, CheckResult{Name: "dns", OK: true, Summary: dnsName + " resolved"})
+	}
+	return out
+}
+
 func firstLine(s, def string) string {
 	for _, l := range strings.Split(s, "\n") {
 		if l = strings.TrimSpace(l); l != "" {

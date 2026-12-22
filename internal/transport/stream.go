@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 )
@@ -29,6 +30,12 @@ func Stream(ctx context.Context, t Transport, cmd string, onLine func(string)) e
 			onLine(l)
 		}
 	}
+	if res.ExitCode != 0 {
+		if msg := strings.TrimSpace(res.Stderr); msg != "" {
+			return fmt.Errorf("command failed (exit %d): %s", res.ExitCode, msg)
+		}
+		return fmt.Errorf("command failed (exit %d)", res.ExitCode)
+	}
 	return nil
 }
 
@@ -50,6 +57,18 @@ func (s *SSH) Stream(ctx context.Context, cmd string, onLine func(string)) error
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for sc.Scan() {
 		onLine(Sanitize(strings.TrimRight(sc.Text(), "\r")))
+	}
+	scanErr := sc.Err()
+	if scanErr != nil {
+		if c.Process != nil {
+			_ = c.Process.Kill()
+		}
+		_, _ = io.Copy(io.Discard, out)
+		_ = c.Wait()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("reading command output: %w", scanErr)
 	}
 	err = c.Wait()
 	if ctx.Err() != nil {

@@ -23,6 +23,7 @@ type clientsScreen struct {
 	err     error
 	form    *form
 	formFor string // "name" or "route"
+	formMAC string // the client the form was opened for; the list may reorder
 
 	prevS, nowS traffic.Sample // last two connection-tracking samples
 	rates       map[string]traffic.Rate
@@ -37,7 +38,7 @@ func (c *clientsScreen) Keys() string {
 	if c.form != nil {
 		return "enter edit  s stage  esc cancel"
 	}
-	return "n name  s make static  b block/unblock  v route via VPN/WAN  k kick  w wake  t sort by traffic  g reload"
+	return "e rename  s make static  b block/unblock  v route via VPN/WAN  x kick  w wake  t sort by traffic  r reload"
 }
 
 type clientsMsg struct {
@@ -156,20 +157,23 @@ func (c *clientsScreen) stage(list []changes.Change, err error, what string) tea
 func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 	switch k {
 	case "up", "k":
-		if k == "k" {
-			break // "k" is kick; arrows and j/down move
-		}
 		c.cur = clampInt(c.cur-1, 0, len(c.list)-1)
 		return c, nil
 	case "down", "j":
 		c.cur = clampInt(c.cur+1, 0, len(c.list)-1)
+		return c, nil
+	case "g", "home":
+		c.cur = 0
+		return c, nil
+	case "G", "end":
+		c.cur = clampInt(len(c.list)-1, 0, len(c.list)-1)
 		return c, nil
 	case "t":
 		c.sortTraffic = !c.sortTraffic
 		c.sortList()
 		c.cur = 0
 		return c, nil
-	case "g":
+	case "r":
 		c.loading = true
 		c.e.invalidate()
 		return c, c.load()
@@ -185,11 +189,12 @@ func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 		return nil
 	}
 	switch k {
-	case "n":
+	case "e":
 		if t := write(); t != nil {
 			return c, t
 		}
 		c.formFor = "name"
+		c.formMAC = cl.MAC
 		c.form = newForm("Name for "+cl.MAC, &field{Label: "Name", Key: "name", Value: cl.Name, Required: true, Hint: "letters, digits, '.', '-', '_'"})
 	case "s":
 		if t := write(); t != nil {
@@ -222,8 +227,9 @@ func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 			cur = cl.Route
 		}
 		c.formFor = "route"
+		c.formMAC = cl.MAC
 		c.form = newForm("Route "+cl.Display()+" via", &field{Label: "Interface", Key: "iface", Kind: kChoice, Choices: choices, Value: cur})
-	case "k":
+	case "x":
 		if t := write(); t != nil {
 			return c, t
 		}
@@ -259,7 +265,10 @@ func (c *clientsScreen) formKey(m tea.KeyPressMsg) (screen, tea.Cmd) {
 	case c.form.done:
 		f, what := c.form, c.formFor
 		c.form = nil
-		cl, _ := c.selected()
+		cl, ok := c.byMAC(c.formMAC)
+		if !ok { // the list changed while the form was open
+			return c, toastErr(fmt.Errorf("that client is no longer in the list; nothing was staged"))
+		}
 		v := f.fields[0].Value
 		if what == "name" {
 			ch, err := clients.Rename(cl, v)
@@ -272,6 +281,16 @@ func (c *clientsScreen) formKey(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		return c, c.stage(ch, err, "routing")
 	}
 	return c, cmd
+}
+
+// byMAC finds a client again after the list was reloaded or re-sorted.
+func (c *clientsScreen) byMAC(mac string) (clients.Client, bool) {
+	for _, cl := range c.list {
+		if cl.MAC == mac {
+			return cl, true
+		}
+	}
+	return clients.Client{}, false
 }
 
 func human(n int64) string {
@@ -332,7 +351,7 @@ func (c *clientsScreen) View(w, h int) string {
 	case !c.nowS.Acct:
 		foot = "traffic: byte counting is off; on the router run: " + traffic.EnableHint
 	case len(c.rates) == 0:
-		foot = "traffic: bytes of open connections; press g again for live rates"
+		foot = "traffic: bytes of open connections; press r to refresh for live rates"
 	}
 	if foot != "" {
 		h--

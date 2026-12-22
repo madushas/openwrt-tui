@@ -18,12 +18,12 @@ config interface 'lan'
 
 config interface 'iot'
 	option proto 'static'
-	option ipaddr '192.168.30.1/24'
+	option ipaddr '192.168.60.1/24'
 
 config route
 	option interface 'iot'
 	option target '10.9.0.0/16'
-	option gateway '192.168.30.254'
+	option gateway '192.168.60.254'
 
 package dhcp
 
@@ -52,6 +52,15 @@ config wifi-iface 'iot_ap'
 
 func cfgs(t *testing.T) []uci.Config {
 	c, err := uci.ParseExport(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func cfgsOf(t *testing.T, text string) []uci.Config {
+	t.Helper()
+	c, err := uci.ParseExport(text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +111,7 @@ func TestNewInterfaceRefusals(t *testing.T) {
 		"exists":   func(i *Interface) { i.Name = "lan" },
 		"proto":    func(i *Interface) { i.Proto = "l2tp" },
 		"overlap":  func(i *Interface) { i.Address = "192.168.1.5/24" },
-		"overlap2": func(i *Interface) { i.Address = "192.168.30.9/25" },
+		"overlap2": func(i *Interface) { i.Address = "192.168.60.9/25" },
 		"cidr":     func(i *Interface) { i.Address = "192.168.50.1" },
 		"tiny":     func(i *Interface) { i.Address = "192.168.50.1/31" },
 		"gateway":  func(i *Interface) { i.Gateway = "10.0.0.1" },
@@ -125,6 +134,17 @@ func TestNewInterfaceRefusals(t *testing.T) {
 	}
 	if ch, err := NewInterface(Interface{Name: "wan2", Proto: "pppoe", Device: "wan2", Username: "u", Password: "secret"}, c); err != nil || len(ch) != 5 {
 		t.Fatalf("%v %v", err, ch)
+	}
+}
+
+func TestNewInterfaceRefusesDHCPPoolCollision(t *testing.T) {
+	raw := strings.Replace(base, "package firewall", "config dhcp 'cam'\n\toption interface 'old'\n\npackage firewall", 1)
+	c, err := uci.ParseExport(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewInterface(Interface{Name: "cam", Proto: "static", Address: "192.168.50.1/24", DHCP: true}, c); err == nil || !strings.Contains(err.Error(), "cam") {
+		t.Fatalf("DHCP section collision accepted: %v", err)
 	}
 }
 
@@ -158,5 +178,39 @@ func TestDeleteInterfaceCleansUpReferences(t *testing.T) {
 	}
 	if _, _, err := DeleteInterface("nope", cfgs(t)); err == nil {
 		t.Fatal("missing interface deleted")
+	}
+}
+
+func TestNewInterfaceSeesAddressesList(t *testing.T) {
+	c := cfgsOf(t, "package network\n\nconfig interface 'old'\n\toption proto 'static'\n\tlist addresses '10.9.0.1/16'\n")
+	if _, err := NewInterface(Interface{Name: "new", Proto: "static", Address: "10.9.1.1/24"}, c); err == nil || !strings.Contains(err.Error(), "overlaps") {
+		t.Fatalf("overlap with an addresses list accepted: %v", err)
+	}
+}
+
+func TestNewInterfaceRefusesAnonymousDHCPPool(t *testing.T) {
+	c := cfgsOf(t, "package network\n\npackage dhcp\n\nconfig dhcp\n\toption interface 'cam'\n")
+	if _, err := NewInterface(Interface{Name: "cam", Proto: "static", Address: "192.168.40.1/24", DHCP: true}, c); err == nil {
+		t.Fatal("a second DHCP pool for the same interface was accepted")
+	}
+}
+
+func TestDeleteInterfaceRewritesCombinedZoneEntries(t *testing.T) {
+	c := cfgsOf(t, "package network\n\nconfig interface 'iot'\n\toption proto 'static'\n\npackage firewall\n\nconfig zone\n\toption name 'lan'\n\tlist network 'lan iot'\n")
+	ch, _, err := DeleteInterface("iot", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var del, add bool
+	for _, x := range ch {
+		if x.Op == changes.OpDelList && x.Value == "lan iot" {
+			del = true
+		}
+		if x.Op == changes.OpAddList && x.Value == "lan" {
+			add = true
+		}
+	}
+	if !del || !add {
+		t.Fatalf("combined zone entry not rewritten: %+v", ch)
 	}
 }

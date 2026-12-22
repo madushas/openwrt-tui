@@ -24,7 +24,7 @@ func newServices(e *env) *servicesScreen { return &servicesScreen{e: e, loading:
 func (s *servicesScreen) Title() string   { return "Services" }
 func (s *servicesScreen) Capturing() bool { return false }
 func (s *servicesScreen) Keys() string {
-	return "s start  x stop  r restart  e enable  d disable  g reload list"
+	return "s start  x stop  r restart  e enable  d disable  R reload list"
 }
 
 type servicesMsg struct {
@@ -78,7 +78,11 @@ func (s *servicesScreen) key(k string) (screen, tea.Cmd) {
 		s.cur = clampInt(s.cur-1, 0, len(s.list)-1)
 	case "down", "j":
 		s.cur = clampInt(s.cur+1, 0, len(s.list)-1)
-	case "g":
+	case "g", "home":
+		s.cur = 0
+	case "G", "end":
+		s.cur = clampInt(len(s.list)-1, 0, len(s.list)-1)
+	case "R":
 		s.loading = true
 		return s, s.load()
 	default:
@@ -138,6 +142,8 @@ func (s *servicesScreen) Detail(w, h int) string {
 		b.WriteString(" " + chipGood.Render("RUNNING") + "\n")
 	case services.Stopped:
 		b.WriteString(" " + chipWarn.Render("STOPPED") + "\n")
+	case services.Done:
+		b.WriteString(" " + chipDim.Render("DONE (one-shot)") + "\n")
 	default:
 		b.WriteString(" " + chipDim.Render("NO INSTANCE") + "\n")
 	}
@@ -182,6 +188,8 @@ func (s *servicesScreen) View(w, h int) string {
 			state = sGood.Render(state)
 		case services.Stopped:
 			state = sWarn.Render(state)
+		case services.Done:
+			state = sDim.Render(state)
 		default:
 			state = sDim.Render(state)
 		}

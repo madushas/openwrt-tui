@@ -7,6 +7,7 @@ package tasks
 
 import (
 	"fmt"
+	"net/netip"
 	"regexp"
 	"strconv"
 	"strings"
@@ -48,6 +49,64 @@ func has(cfgs []uci.Config, cfg, sec string) bool {
 
 func opt(s uci.Section, k string) string { o, _ := s.Option(k); return o.Value() }
 
+// ifacePrefixes returns the IPv4 networks an interface is configured with,
+// from ipaddr/netmask and from the addresses list.
+func ifacePrefixes(s uci.Section) []netip.Prefix {
+	var out []netip.Prefix
+	nm := opt(s, "netmask")
+	add := func(tok string) {
+		if tok == "" {
+			return
+		}
+		if strings.Contains(tok, "/") {
+			if p, err := netip.ParsePrefix(tok); err == nil && p.Addr().Is4() {
+				out = append(out, p.Masked())
+			}
+			return
+		}
+		a, err := netip.ParseAddr(tok)
+		if err != nil || !a.Is4() {
+			return
+		}
+		bits := 24
+		if b, ok := maskBits(nm); ok {
+			bits = b
+		}
+		if p, err := a.Prefix(bits); err == nil {
+			out = append(out, p.Masked())
+		}
+	}
+	for _, tok := range strings.Fields(opt(s, "ipaddr")) {
+		add(tok)
+	}
+	for _, tok := range strings.Fields(opt(s, "addresses")) {
+		add(tok)
+	}
+	return out
+}
+
+// maskBits turns a dotted netmask into its prefix length.
+func maskBits(m string) (int, bool) {
+	ip, err := netip.ParseAddr(m)
+	if err != nil || !ip.Is4() {
+		return 0, false
+	}
+	ones, seenZero := 0, false
+	for _, v := range ip.As4() {
+		for i := 7; i >= 0; i-- {
+			if v>>uint(i)&1 == 1 {
+				if seenZero {
+					return 0, false
+				}
+				ones++
+			} else {
+				seenZero = true
+			}
+		}
+	}
+	return ones, true
+}
+
 // ---- guest network ----
 
 // Guest describes an isolated Wi-Fi network.
@@ -81,16 +140,25 @@ func GuestNetwork(g Guest, cfgs []uci.Config) ([]changes.Change, error) {
 	if !has(cfgs, "wireless", g.Radio) {
 		return nil, fmt.Errorf("radio %q does not exist", g.Radio)
 	}
-	for _, ref := range [][2]string{{"network", g.Name}, {"dhcp", g.Name}, {"firewall", g.Name}, {"wireless", g.Name + "_ap"}} {
+	for _, ref := range [][2]string{
+		{"network", g.Name}, {"dhcp", g.Name}, {"firewall", g.Name},
+		{"firewall", g.Name + "_wan"}, {"firewall", g.Name + "_dhcp"}, {"firewall", g.Name + "_dns"},
+		{"wireless", g.Name + "_ap"},
+	} {
 		if has(cfgs, ref[0], ref[1]) {
 			return nil, fmt.Errorf("%s.%s already exists; choose another name", ref[0], ref[1])
 		}
 	}
-	prefix := fmt.Sprintf("192.168.%d.", g.Octet)
+	want := netip.PrefixFrom(netip.AddrFrom4([4]byte{192, 168, byte(g.Octet), 0}), 24)
 	if n, ok := find(cfgs, "network"); ok {
 		for _, s := range n.Sections {
-			if s.Type == "interface" && strings.HasPrefix(opt(s, "ipaddr"), prefix) {
-				return nil, fmt.Errorf("192.168.%d.0/24 is already used by interface %s", g.Octet, s.Ref())
+			if s.Type != "interface" {
+				continue
+			}
+			for _, p := range ifacePrefixes(s) {
+				if p.Overlaps(want) {
+					return nil, fmt.Errorf("%s is already used by interface %s", want, s.Ref())
+				}
 			}
 		}
 	}
@@ -101,7 +169,7 @@ func GuestNetwork(g Guest, cfgs []uci.Config) ([]changes.Change, error) {
 	n, d, z, w := g.Name, g.Name, g.Name, g.Name+"_ap"
 	b.add("network", n, "interface")
 	b.set("network", n, "proto", "static")
-	b.set("network", n, "ipaddr", prefix+"1")
+	b.set("network", n, "ipaddr", want.Addr().Next().String())
 	b.set("network", n, "netmask", "255.255.255.0")
 
 	b.add("dhcp", d, "dhcp")
@@ -288,15 +356,24 @@ func UpstreamDNS(servers []string, cfgs []uci.Config) ([]changes.Change, []strin
 	if !found {
 		return nil, nil, fmt.Errorf("no dnsmasq section")
 	}
-	cur := CurrentDNS(cfgs)
+	// Per-domain entries (/example.com/1.2.3.4) are not upstream servers:
+	// keep them when replacing the plain ones.
+	var cur, keep []string
+	for _, s := range CurrentDNS(cfgs) {
+		if strings.Contains(s, "/") {
+			keep = append(keep, s)
+		} else {
+			cur = append(cur, s)
+		}
+	}
 	if strings.Join(cur, " ") == strings.Join(servers, " ") && opt(sec, "noresolv") == "1" {
 		return nil, nil, fmt.Errorf("DNS is already set to these servers")
 	}
 	var b builder
 	if len(cur) > 0 {
-		b.out = append(b.out, changes.Change{Op: changes.OpDelete, Config: "dhcp", Section: sec.Ref(), Option: "server", Old: strings.Join(cur, " ")})
+		b.out = append(b.out, changes.Change{Op: changes.OpDelete, Config: "dhcp", Section: sec.Ref(), Option: "server", Old: strings.Join(CurrentDNS(cfgs), " ")})
 	}
-	for _, s := range servers {
+	for _, s := range append(keep, servers...) {
 		b.list("dhcp", sec.Ref(), "server", s)
 	}
 	b.set("dhcp", sec.Ref(), "noresolv", "1")
