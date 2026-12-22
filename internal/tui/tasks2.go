@@ -247,6 +247,7 @@ func (t *tasksScreen) openMore(key string) bool {
 			&field{Label: "Pre-shared key", Key: "psk", Secret: true, Validate: wgKey, Hint: "optional"},
 			&field{Label: "Your private key", Key: "priv", Secret: true, Validate: wgKey, Hint: "empty = generate a new key pair and show you the public key to register"},
 			&field{Label: "Send all LAN traffic through it", Key: "full", Kind: kBool, Value: "1"},
+			&field{Label: "Split tunnel networks", Key: "routed", Hint: "only when not sending everything: CIDRs to route, e.g. 10.0.0.0/8, 192.168.50.0/24"},
 		)
 	case "wifisched":
 		radios := t.radios()
@@ -347,7 +348,7 @@ func (t *tasksScreen) buildMore(f *form, key string) (tea.Cmd, bool) {
 		}
 		return t.cronAdd([][3]string{{sched, command, tag}}, "Add this job?\n"+sched+"  "+command), true
 	case "wgclient":
-		ch, pub, warn, err := wg.NewClient(wg.Client{Name: val(f, "name"), Address: val(f, "addr"), PeerPub: val(f, "peerpub"), Endpoint: val(f, "endpoint"), PSK: val(f, "psk"), PrivateKey: val(f, "priv"), FullTun: val(f, "full") != ""}, t.cfgs)
+		ch, pub, warn, err := wg.NewClient(wg.Client{Name: val(f, "name"), Address: val(f, "addr"), PeerPub: val(f, "peerpub"), Endpoint: val(f, "endpoint"), PSK: val(f, "psk"), PrivateKey: val(f, "priv"), FullTun: val(f, "full") != "", Routed: val(f, "routed")}, t.cfgs)
 		if err != nil {
 			return toastErr(err), true
 		}

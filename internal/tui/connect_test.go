@@ -168,6 +168,27 @@ func TestPickListNeverDialsUntilEnter(t *testing.T) {
 	h.mustContain("Type an address")
 }
 
+// The list can be longer than the terminal; enter connects to the selected
+// entry, so it must always be visible.
+func TestPickListScrollsToTheSelection(t *testing.T) {
+	h := newHarness(t, ConnectOpts{})
+	h.start()
+	c := h.root.c
+	c.cands = nil
+	for i := 0; i < 30; i++ {
+		c.cands = append(c.cands, cand{label: fmt.Sprintf("router-%02d", i), target: fmt.Sprintf("root@192.0.2.%d", i)})
+	}
+	c.cur = 29
+	h.root.h = 20
+	v := h.view()
+	if !strings.Contains(v, "router-29") {
+		t.Fatalf("the selected entry is not visible:\n%s", v)
+	}
+	if strings.Contains(v, "router-00") {
+		t.Fatalf("the list did not scroll:\n%s", v)
+	}
+}
+
 func TestGatewayConnectOffersToSaveHostThenOpensApp(t *testing.T) {
 	h := newHarness(t, ConnectOpts{})
 	h.start()

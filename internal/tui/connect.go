@@ -566,12 +566,26 @@ func (c *connect) View(w, h int) string {
 	case stPick:
 		line("Which router do you want to manage?")
 		b.WriteString("\n")
-		for i, cd := range c.cands {
+		// Keep the list inside the terminal: the selected entry must always
+		// be visible, since enter connects to it.
+		rows := max0(h - 8)
+		if rows < 1 {
+			rows = 1
+		}
+		lo, hi := window(len(c.cands), c.cur, rows)
+		if lo > 0 {
+			b.WriteString(" " + sDim.Render(fmt.Sprintf("… %d more above", lo)) + "\n")
+		}
+		for i := lo; i < hi; i++ {
+			cd := c.cands[i]
 			row := fmt.Sprintf("  %-26s %s", cd.label, sDim.Render(cd.note))
 			if i == c.cur {
 				row = sSel.Render(clip(stripPad(fmt.Sprintf("  %-26s %s", cd.label, cd.note)), w))
 			}
 			b.WriteString(row + "\n")
+		}
+		if hi < len(c.cands) {
+			b.WriteString(" " + sDim.Render(fmt.Sprintf("… %d more below", len(c.cands)-hi)) + "\n")
 		}
 		if c.gatewayNote != "" {
 			b.WriteString("\n " + sDim.Render(c.gatewayNote) + "\n")

@@ -100,6 +100,9 @@ type App struct {
 	help    bool
 	pal     *palette
 	theme   string
+
+	menuStart  int // first sidebar entry shown (the menu scrolls on short terminals)
+	helpScroll int // first help line shown
 }
 
 // New builds the root model.
@@ -204,6 +207,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		ns, cmd := a.screens[a.active].Update(tea.KeyPressMsg{Code: code})
 		a.screens[a.active] = ns
 		return a, cmd
+	case tea.PasteMsg:
+		return a.paste(m)
 	}
 	if g, ok := msg.(gotoMsg); ok {
 		for i, s := range a.screens {
@@ -233,24 +238,58 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // the screen itself keeps the width.
 func (a *App) full() bool { return a.w >= 100 && a.h >= 14 }
 
+// paste delivers pasted text to whatever has focus. Screens only understand
+// key presses, so the text is replayed as one key press per rune - the same
+// path a typed character takes (textinput inserts both through the same code).
+// The palette owns its input, so it gets the message itself. With nothing
+// focused (or while a prompt or help is open) a paste does nothing: it must
+// never act like a burst of shortcut keys.
+func (a *App) paste(m tea.PasteMsg) (tea.Model, tea.Cmd) {
+	if a.ask != nil || a.help {
+		return a, nil
+	}
+	if a.pal != nil {
+		var cmd tea.Cmd
+		a.pal.input, cmd = a.pal.input.Update(m)
+		a.pal.filter()
+		return a, cmd
+	}
+	cur := a.screens[a.active]
+	if !cur.Capturing() {
+		return a, nil
+	}
+	var cmds []tea.Cmd
+	for _, r := range m.Content {
+		var cmd tea.Cmd
+		cur, cmd = cur.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		a.screens[a.active] = cur
+		cmds = append(cmds, cmd)
+	}
+	return a, tea.Batch(cmds...)
+}
+
 func (a *App) click(m tea.Mouse) (tea.Model, tea.Cmd) {
-	if m.Button != tea.MouseLeft || a.ask != nil || a.pal != nil {
+	if m.Button != tea.MouseLeft || a.ask != nil || a.pal != nil || a.help {
 		return a, nil
 	}
 	if a.full() {
 		if m.X < sidebarW {
-			if i := m.Y - 2; i >= 0 && i < len(a.screens) {
+			if i := m.Y - 2 + a.menuStart; i >= 0 && i < len(a.screens) {
 				return a, a.goTo(i)
 			}
 		}
 		return a, nil
 	}
 	if m.Y == 1 { // compact tab bar
+		labels, start := a.visibleTabs()
 		x := 0
-		for i, l := range a.tabLabels() {
-			wd := lipgloss.Width(sTab.Render(l))
+		if start > 0 {
+			x = 1 // the ‹ marker
+		}
+		for i, l := range labels {
+			wd := lipgloss.Width(a.tabStyle(start + i).Render(l))
 			if m.X >= x && m.X < x+wd {
-				return a, a.goTo(i)
+				return a, a.goTo(start + i)
 			}
 			x += wd
 		}
@@ -287,8 +326,14 @@ func (a *App) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return a, cmd
 	}
 	if a.help {
-		if s == "?" || s == "esc" || s == "q" {
+		switch s {
+		case "j", "down":
+			a.helpScroll++
+		case "k", "up":
+			a.helpScroll = max0(a.helpScroll - 1)
+		case "?", "esc", "q":
 			a.help = false
+			a.helpScroll = 0
 		}
 		return a, nil
 	}
@@ -299,6 +344,7 @@ func (a *App) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return a, tea.Quit
 		case "?":
 			a.help = true
+			a.helpScroll = 0
 			return a, nil
 		case ":", "ctrl+p":
 			a.pal = newPalette(a.paletteItems())
@@ -329,7 +375,11 @@ func (a *App) paletteItems() []paletteItem {
 	var items []paletteItem
 	for i, s := range a.screens {
 		i := i
-		items = append(items, paletteItem{Title: "Go to " + s.Title(), Hint: numKey(i), Run: func() tea.Cmd { return a.goTo(i) }})
+		hint := numKey(i)
+		if hint == "-" {
+			hint = ""
+		}
+		items = append(items, paletteItem{Title: "Go to " + s.Title(), Hint: hint, Run: func() tea.Cmd { return a.goTo(i) }})
 	}
 	for i, s := range a.screens {
 		c, ok := s.(commander)
@@ -386,7 +436,10 @@ func (a *App) View() tea.View {
 func (a *App) tabLabels() []string {
 	var out []string
 	for i, s := range a.screens {
-		t := fmt.Sprintf("%s %s", numKey(i), s.Title())
+		t := s.Title()
+		if k := numKey(i); k != "-" {
+			t = fmt.Sprintf("%s %s", k, t)
+		}
 		if _, ok := s.(*changesScreen); ok && a.env.Staged.Len() > 0 {
 			t += fmt.Sprintf(" (%d)", a.env.Staged.Len())
 		}
@@ -421,6 +474,11 @@ func (a *App) header(w int) string {
 		right = chipWarn.Render(fmt.Sprintf("± %d staged", n)) + " " + right
 	}
 	gap := max0(w - lipgloss.Width(left) - lipgloss.Width(right) - 1)
+	// Keep the safety chip: shorten the target text, never the right side.
+	if gap == 0 && lipgloss.Width(left)+lipgloss.Width(right)+1 > w {
+		left = clipEllipsis(left, max0(w-lipgloss.Width(right)-2))
+		gap = max0(w - lipgloss.Width(left) - lipgloss.Width(right) - 1)
+	}
 	return clip(left+strings.Repeat(" ", gap)+right+" ", w)
 }
 
@@ -442,7 +500,10 @@ func (a *App) footer(w int) string {
 	case a.pal != nil:
 		return hints("enter run  up/down choose  esc close", w)
 	case a.help:
-		return hints("esc close", w)
+		return hints("j/k scroll  esc close", w)
+	}
+	if a.screens[a.active].Capturing() {
+		return hints(a.screens[a.active].Keys(), w)
 	}
 	return footerHints(a.screens[a.active].Keys(), w)
 }
@@ -453,7 +514,7 @@ func (a *App) mainBody(w, h int) (title, right, body string) {
 	case a.pal != nil:
 		return "Command palette", "", a.pal.view(w, h)
 	case a.help:
-		return "Help", "", a.helpText()
+		return "Help", "", a.helpView(w, h)
 	}
 	if st, ok := cur.(statuser); ok {
 		right = st.Status()
@@ -495,29 +556,14 @@ func (a *App) render() string {
 
 func (a *App) renderCompact() string {
 	bodyH := a.h - 4 // header, tabs, rule, footer
+	labels, start := a.visibleTabs()
 	var tabs []string
-	labels := a.tabLabels()
 	for i, l := range labels {
-		if i == a.active {
-			tabs = append(tabs, sTabOn.Render(l))
-		} else {
-			tabs = append(tabs, sTab.Render(l))
+		s := a.tabStyle(start + i).Render(l)
+		if i == 0 && start > 0 {
+			s = sDim.Render("‹") + s
 		}
-	}
-	// Scroll so the active tab is always in view: drop tabs from the left until
-	// everything up to and including the active one fits.
-	for start := 0; start < a.active; start++ {
-		width := 0
-		for _, t := range tabs[start : a.active+1] {
-			width += lipgloss.Width(t)
-		}
-		if width <= a.w-2 {
-			tabs = tabs[start:]
-			if start > 0 {
-				tabs[0] = sDim.Render("‹") + tabs[0]
-			}
-			break
-		}
+		tabs = append(tabs, s)
 	}
 	_, _, body := a.mainBody(a.w, bodyH)
 	return strings.Join([]string{
@@ -529,31 +575,88 @@ func (a *App) renderCompact() string {
 	}, "\n")
 }
 
+// tabStyle is the style of tab i in the compact layout.
+func (a *App) tabStyle(i int) lipgloss.Style {
+	if i == a.active {
+		return sTabOn
+	}
+	return sTab
+}
+
+// visibleTabs returns the tab labels that fit and the index of the first one:
+// the strip is scrolled so the active tab is always visible.
+func (a *App) visibleTabs() ([]string, int) {
+	labels := a.tabLabels()
+	start := a.active
+	for cand := 0; cand <= a.active; cand++ {
+		width := 0
+		for i := cand; i <= a.active; i++ {
+			width += lipgloss.Width(a.tabStyle(i).Render(labels[i]))
+		}
+		if width <= a.w-2 {
+			start = cand
+			break
+		}
+	}
+	return labels[start:], start
+}
+
 func (a *App) sidebar(w, h int) string {
-	var lines []string
+	labels := make([]string, len(a.screens))
 	for i, s := range a.screens {
-		label := fmt.Sprintf(" %s %s %s", iconFor(s.Title()), numKey(i), s.Title())
+		key := numKey(i)
+		label := fmt.Sprintf(" %s %s", iconFor(s.Title()), s.Title())
+		if key != "-" { // screens past the tenth have no number key
+			label = fmt.Sprintf(" %s %s %s", iconFor(s.Title()), key, s.Title())
+		}
 		if _, ok := s.(*changesScreen); ok && a.env.Staged.Len() > 0 {
 			label += fmt.Sprintf(" (%d)", a.env.Staged.Len())
 		}
 		if i == a.active {
-			lines = append(lines, sSel.Render(padVisible(clip(label, w-2), w-2)))
+			labels[i] = sSel.Render(padVisible(clip(label, w-2), w-2))
 		} else {
-			lines = append(lines, sText.Render(label))
+			labels[i] = sText.Render(label)
 		}
 	}
-	// Router identity at the bottom of the sidebar.
 	inner := h - 2
-	for len(lines) < inner-3 {
+	info := a.env.S.Info
+	identity := []string{
+		sDim.Render(" " + strings.Repeat("─", w-4)),
+		" " + sBold.Render(clip(info.Hostname, w-4)),
+		" " + sDim.Render(clip(strings.TrimSpace(info.Distro+" "+info.Version), w-4)),
+	}
+	lines := labels
+	a.menuStart = 0
+	switch {
+	case inner >= len(labels)+len(identity):
+		lines = append(labels, identity...)
+	case len(labels) > inner:
+		// Scroll the entries so the active one stays visible (and clickable:
+		// click maps rows through menuStart).
+		a.menuStart = max0(a.active - inner + 1)
+		lines = labels[a.menuStart:min(len(labels), a.menuStart+inner)]
+	}
+	for len(lines) < inner {
 		lines = append(lines, "")
 	}
-	info := a.env.S.Info
-	lines = append(lines,
-		sDim.Render(" "+strings.Repeat("─", w-4)),
-		" "+sBold.Render(clip(info.Hostname, w-4)),
-		" "+sDim.Render(clip(strings.TrimSpace(info.Distro+" "+info.Version), w-4)),
-	)
 	return panel("Menu", "", strings.Join(lines, "\n"), w, h, false)
+}
+
+// helpView wraps the help text to the width and shows the scrolled window.
+func (a *App) helpView(w, h int) string {
+	var lines []string
+	for _, l := range strings.Split(a.helpText(), "\n") {
+		if strings.TrimSpace(l) == "" {
+			lines = append(lines, "")
+			continue
+		}
+		for _, wl := range wrap(l, max0(w-1)) {
+			lines = append(lines, " "+wl)
+		}
+	}
+	a.helpScroll = clampInt(a.helpScroll, 0, max0(len(lines)-h))
+	end := min(len(lines), a.helpScroll+h)
+	return strings.Join(lines[a.helpScroll:end], "\n")
 }
 
 func (a *App) helpText() string {

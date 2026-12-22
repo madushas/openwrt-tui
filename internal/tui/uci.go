@@ -153,9 +153,11 @@ func (u *uciScreen) startEdit() (screen, tea.Cmd) {
 	u.editing = true
 	if uci.IsSecret(o.Key) {
 		u.input.SetValue("") // never prefill a secret
+		u.input.EchoMode = textinput.EchoPassword
 		u.input.Placeholder = "new secret (leave empty to cancel)"
 	} else {
 		u.input.SetValue(o.Value())
+		u.input.EchoMode = textinput.EchoNormal
 		u.input.Placeholder = ""
 	}
 	return u, u.input.Focus()

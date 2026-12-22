@@ -23,6 +23,7 @@ type clientsScreen struct {
 	err     error
 	form    *form
 	formFor string // "name" or "route"
+	formMAC string // the client the form was opened for; the list may reorder
 
 	prevS, nowS traffic.Sample // last two connection-tracking samples
 	rates       map[string]traffic.Rate
@@ -193,6 +194,7 @@ func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 			return c, t
 		}
 		c.formFor = "name"
+		c.formMAC = cl.MAC
 		c.form = newForm("Name for "+cl.MAC, &field{Label: "Name", Key: "name", Value: cl.Name, Required: true, Hint: "letters, digits, '.', '-', '_'"})
 	case "s":
 		if t := write(); t != nil {
@@ -225,6 +227,7 @@ func (c *clientsScreen) key(k string) (screen, tea.Cmd) {
 			cur = cl.Route
 		}
 		c.formFor = "route"
+		c.formMAC = cl.MAC
 		c.form = newForm("Route "+cl.Display()+" via", &field{Label: "Interface", Key: "iface", Kind: kChoice, Choices: choices, Value: cur})
 	case "x":
 		if t := write(); t != nil {
@@ -262,7 +265,10 @@ func (c *clientsScreen) formKey(m tea.KeyPressMsg) (screen, tea.Cmd) {
 	case c.form.done:
 		f, what := c.form, c.formFor
 		c.form = nil
-		cl, _ := c.selected()
+		cl, ok := c.byMAC(c.formMAC)
+		if !ok { // the list changed while the form was open
+			return c, toastErr(fmt.Errorf("that client is no longer in the list; nothing was staged"))
+		}
 		v := f.fields[0].Value
 		if what == "name" {
 			ch, err := clients.Rename(cl, v)
@@ -275,6 +281,16 @@ func (c *clientsScreen) formKey(m tea.KeyPressMsg) (screen, tea.Cmd) {
 		return c, c.stage(ch, err, "routing")
 	}
 	return c, cmd
+}
+
+// byMAC finds a client again after the list was reloaded or re-sorted.
+func (c *clientsScreen) byMAC(mac string) (clients.Client, bool) {
+	for _, cl := range c.list {
+		if cl.MAC == mac {
+			return cl, true
+		}
+	}
+	return clients.Client{}, false
 }
 
 func human(n int64) string {

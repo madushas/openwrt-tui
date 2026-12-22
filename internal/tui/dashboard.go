@@ -244,14 +244,14 @@ func (d *dashboard) View(w, h int) string {
 	var banner []string
 	if d.err != nil {
 		stale := time.Since(d.lastOK).Round(time.Second)
-		banner = append(banner, sBad.Render(fmt.Sprintf(" no data for %s: %s", stale, d.err.Error())))
+		banner = append(banner, clipEllipsis(sBad.Render(fmt.Sprintf(" no data for %s: %s", stale, d.err.Error())), w))
 	}
 	for _, a := range info.Advisories() {
 		st := sWarn
 		if a.Level == "info" {
 			st = sDim
 		}
-		banner = append(banner, st.Render(" ! "+a.Text))
+		banner = append(banner, clipEllipsis(st.Render(" ! "+a.Text), w))
 	}
 	if w < 60 || h < 14 {
 		return strings.Join(append(banner, d.compact(w)...), "\n")

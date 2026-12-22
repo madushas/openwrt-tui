@@ -94,11 +94,19 @@ func (c *cronScreen) key(k string) (screen, tea.Cmd) {
 		}
 		j := c.jobs[c.cur]
 		if k == "t" {
-			nt, err := cron.Toggle(c.text, j.Line)
-			if err != nil {
-				return c, toastErr(err)
+			next := "off"
+			if j.Off {
+				next = "on"
 			}
-			return c, c.e.writeCron(nt, "job switched")
+			return c, func() tea.Msg {
+				return askMsg{Prompt: fmt.Sprintf("Switch the job '%s %s' %s?", j.Schedule, clip(j.Command, 40), next), Yes: func() tea.Cmd {
+					nt, err := cron.Toggle(c.text, j.Line)
+					if err != nil {
+						return toastErr(err)
+					}
+					return c.e.writeCron(nt, "job switched")
+				}}
+			}
 		}
 		return c, func() tea.Msg {
 			return askMsg{Prompt: fmt.Sprintf("Delete the job '%s %s'?", j.Schedule, clip(j.Command, 50)), Danger: true, Yes: func() tea.Cmd {

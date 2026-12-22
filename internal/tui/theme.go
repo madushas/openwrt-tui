@@ -22,13 +22,13 @@ type Theme struct {
 
 var themes = []Theme{
 	{
-		Name: "dark", Text: lipgloss.Color("#c0caf5"), Dim: lipgloss.Color("#6b7394"), Accent: lipgloss.Color("#7aa2f7"),
+		Name: "dark", Text: lipgloss.Color("#c0caf5"), Dim: lipgloss.Color("#8b93b5"), Accent: lipgloss.Color("#7aa2f7"),
 		Good: lipgloss.Color("#9ece6a"), Warn: lipgloss.Color("#e0af68"), Bad: lipgloss.Color("#f7768e"),
 		Border: lipgloss.Color("#3b4261"), BorderOn: lipgloss.Color("#7aa2f7"), SelBg: lipgloss.Color("#283457"),
 		Rx: lipgloss.Color("#7dcfff"), Tx: lipgloss.Color("#bb9af7"), ChipFg: lipgloss.Color("#1a1b26"),
 	},
 	{
-		Name: "light", Text: lipgloss.Color("#1f2335"), Dim: lipgloss.Color("#7a8099"), Accent: lipgloss.Color("#2e5cb8"),
+		Name: "light", Text: lipgloss.Color("#1f2335"), Dim: lipgloss.Color("#5f667f"), Accent: lipgloss.Color("#2e5cb8"),
 		Good: lipgloss.Color("#2a7d3f"), Warn: lipgloss.Color("#a65e00"), Bad: lipgloss.Color("#c0392b"),
 		Border: lipgloss.Color("#b4b8c8"), BorderOn: lipgloss.Color("#2e5cb8"), SelBg: lipgloss.Color("#d5def5"),
 		Rx: lipgloss.Color("#0f6f8f"), Tx: lipgloss.Color("#7b3fb5"), ChipFg: lipgloss.Color("#ffffff"),
