@@ -8,10 +8,12 @@ import (
 )
 
 // Handshake is the last WireGuard handshake with one peer; At is a Unix time,
-// 0 when the peer has never completed one.
+// 0 when the peer has never completed one. Keepalive is the peer's persistent
+// keepalive in seconds ("" or "0" = none).
 type Handshake struct {
 	Iface, Peer string
 	At          int64
+	Keepalive   string
 }
 
 // LTE is the cellular signal quality. Zero fields were not reported.
@@ -122,7 +124,17 @@ func ruleWGStale(in Input) []Finding {
 	}
 	last := map[string]int64{} // iface/peer key -> time
 	for _, h := range f.Handshakes {
-		last[h.Iface+"/"+h.Peer] = h.At
+		// Without keepalive an idle peer legitimately has an old handshake,
+		// so only peers that should stay in touch are judged ("off" is what
+		// wg prints when keepalive is unset).
+		switch h.Keepalive {
+		case "", "0", "off":
+			continue
+		}
+		k := h.Iface + "/" + h.Peer
+		if at, ok := last[k]; !ok || h.At > at {
+			last[k] = h.At
+		}
 	}
 	var out []Finding
 	for _, s := range nw.Sections {

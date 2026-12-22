@@ -147,7 +147,7 @@ These need a design decision, so they are not started as patches:
 - [x] T4 Health dropbear instances
 - [x] T5 Sanitize zero-width characters
 - [x] T6 Postcheck keepalive-aware
-- [ ] T7 Health WireGuard idle peers
+- [x] T7 Health WireGuard idle peers
 - [x] T8 Stream fallback quoting
 - [ ] T9 Prune plan snapshots
 - [ ] T10 Unique per-router directories

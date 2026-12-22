@@ -14,7 +14,7 @@ echo "##temp"; cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null
 echo "##now"; date +%s
 echo "##wanip"; d=$(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="dev"){print $(i+1);exit}}'); [ -n "$d" ] && ip -4 addr show dev "$d" 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2);print $2;exit}'
 echo "##updev"; [ -n "$d" ] && { echo "$d"; cat /sys/class/net/$d/statistics/rx_bytes /sys/class/net/$d/statistics/tx_bytes 2>/dev/null; }
-echo "##wg"; if command -v wg >/dev/null 2>&1; then echo wgok; wg show all latest-handshakes 2>/dev/null; fi
+echo "##wg"; if command -v wg >/dev/null 2>&1; then echo wgok; wg show all dump 2>/dev/null | awk 'NF == 9 { print $1, $2, $6, $9 }'; fi
 echo "##lte"
 if command -v mmcli >/dev/null 2>&1; then mmcli -m any --signal-get 2>/dev/null; mmcli -m any 2>/dev/null | grep -i -E 'access tech|operator name'; fi
 if command -v uqmi >/dev/null 2>&1; then for d in /dev/cdc-wdm*; do [ -e "$d" ] && uqmi -d "$d" --get-signal-info 2>/dev/null && break; done; fi
@@ -80,9 +80,9 @@ func ParseFacts(out string) Facts {
 			switch {
 			case len(p) == 1 && p[0] == "wgok":
 				f.WGKnown = true
-			case len(p) == 3:
+			case len(p) == 4: // interface peer latest-handshake persistent-keepalive
 				ts, _ := strconv.ParseInt(p[2], 10, 64)
-				f.Handshakes = append(f.Handshakes, Handshake{Iface: p[0], Peer: p[1], At: ts})
+				f.Handshakes = append(f.Handshakes, Handshake{Iface: p[0], Peer: p[1], At: ts, Keepalive: p[3]})
 			}
 		case "lte":
 			lteLines = append(lteLines, l)
