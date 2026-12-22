@@ -58,6 +58,15 @@ func cfgs(t *testing.T) []uci.Config {
 	return c
 }
 
+func cfgsOf(t *testing.T, text string) []uci.Config {
+	t.Helper()
+	c, err := uci.ParseExport(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
 func valid(t *testing.T, ch []changes.Change) {
 	t.Helper()
 	seen := map[string]bool{}
@@ -169,5 +178,39 @@ func TestDeleteInterfaceCleansUpReferences(t *testing.T) {
 	}
 	if _, _, err := DeleteInterface("nope", cfgs(t)); err == nil {
 		t.Fatal("missing interface deleted")
+	}
+}
+
+func TestNewInterfaceSeesAddressesList(t *testing.T) {
+	c := cfgsOf(t, "package network\n\nconfig interface 'old'\n\toption proto 'static'\n\tlist addresses '10.9.0.1/16'\n")
+	if _, err := NewInterface(Interface{Name: "new", Proto: "static", Address: "10.9.1.1/24"}, c); err == nil || !strings.Contains(err.Error(), "overlaps") {
+		t.Fatalf("overlap with an addresses list accepted: %v", err)
+	}
+}
+
+func TestNewInterfaceRefusesAnonymousDHCPPool(t *testing.T) {
+	c := cfgsOf(t, "package network\n\npackage dhcp\n\nconfig dhcp\n\toption interface 'cam'\n")
+	if _, err := NewInterface(Interface{Name: "cam", Proto: "static", Address: "192.168.40.1/24", DHCP: true}, c); err == nil {
+		t.Fatal("a second DHCP pool for the same interface was accepted")
+	}
+}
+
+func TestDeleteInterfaceRewritesCombinedZoneEntries(t *testing.T) {
+	c := cfgsOf(t, "package network\n\nconfig interface 'iot'\n\toption proto 'static'\n\npackage firewall\n\nconfig zone\n\toption name 'lan'\n\tlist network 'lan iot'\n")
+	ch, _, err := DeleteInterface("iot", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var del, add bool
+	for _, x := range ch {
+		if x.Op == changes.OpDelList && x.Value == "lan iot" {
+			del = true
+		}
+		if x.Op == changes.OpAddList && x.Value == "lan" {
+			add = true
+		}
+	}
+	if !del || !add {
+		t.Fatalf("combined zone entry not rewritten: %+v", ch)
 	}
 }
