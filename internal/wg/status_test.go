@@ -24,3 +24,14 @@ func TestParseDump(t *testing.T) {
 		t.Fatalf("peer2: %+v", p2)
 	}
 }
+
+func TestParseDumpNoneAllowedIPs(t *testing.T) {
+	out := "wg0\tPK\tPUB\t51820\toff\nwg0\tPEER\t(none)\t(none)\t(none)\t0\t0\t0\toff\n"
+	got := ParseDump(out)
+	if len(got) != 1 || len(got[0].Peers) != 1 {
+		t.Fatalf("%+v", got)
+	}
+	if p := got[0].Peers[0]; len(p.AllowedIPs) != 0 || p.Endpoint != "" {
+		t.Fatalf("%+v", p)
+	}
+}

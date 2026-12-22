@@ -50,7 +50,7 @@ func ParseDump(out string) []InterfaceStatus {
 				PublicKey:    f[1],
 				HasPreshared: f[2] != "" && f[2] != "(none)" && f[2] != "off",
 				Endpoint:     cleanNone(f[3]),
-				AllowedIPs:   splitList(f[4]),
+				AllowedIPs:   splitList(cleanNone(f[4])),
 				Keepalive:    cleanNone(f[8]),
 			}
 			peer.LastHandshake = parseInt(f[5])

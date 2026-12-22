@@ -236,3 +236,59 @@ func TestClient(t *testing.T) {
 		}
 	}
 }
+
+// A split tunnel must route the networks it is given; a /32 address with no
+// list would route only the router's own VPN address.
+func TestClientSplitTunnel(t *testing.T) {
+	c := cfgs(t, withNet("\nconfig interface 'vpn'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.2.0.2/32'\n"))
+	_, peerPub, _ := GenKey()
+	base := Client{Name: "split", Address: "10.5.0.2/32", PeerPub: peerPub, Endpoint: "vpn.example.net:51820"}
+	if _, _, _, err := NewClient(base, c); err == nil || !strings.Contains(err.Error(), "routes nothing") {
+		t.Fatalf("a /32 split tunnel was accepted: %v", err)
+	}
+	withNets := base
+	withNets.Routed = "10.0.0.0/8, 192.168.50.0/24"
+	ch, _, _, err := NewClient(withNets, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, x := range ch {
+		if x.Option == "allowed_ips" {
+			got = append(got, x.Value)
+		}
+	}
+	if strings.Join(got, " ") != "10.0.0.0/8 192.168.50.0/24" {
+		t.Fatalf("allowed_ips = %v", got)
+	}
+	bad := base
+	bad.Address, bad.Routed = "10.5.0.2/24", "not-a-network"
+	if _, _, _, err := NewClient(bad, c); err == nil {
+		t.Fatal("an invalid routed network was accepted")
+	}
+}
+
+// The VPN address is added to an interface: overlapping the LAN would make it
+// fail to start or shadow local routing.
+func TestClientAddressCannotOverlapTheLAN(t *testing.T) {
+	c := cfgs(t, withNet("\nconfig interface 'lan'\n\toption proto 'static'\n\toption ipaddr '192.168.1.1'\n\toption netmask '255.255.255.0'\n"))
+	_, peerPub, _ := GenKey()
+	_, _, _, err := NewClient(Client{Name: "p", Address: "192.168.1.50/24", PeerPub: peerPub, Endpoint: "a.b:1"}, c)
+	if err == nil || !strings.Contains(err.Error(), "overlaps") {
+		t.Fatalf("an overlapping VPN address was accepted: %v", err)
+	}
+}
+
+func TestAddPeerNeverUsesTheBroadcastAddress(t *testing.T) {
+	raw := "package network\n\nconfig interface 'srv'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.8.0.1/30'\n\nconfig wireguard_srv 'p1'\n\toption public_key 'AAAA'\n\tlist allowed_ips '10.8.0.2/32'\n"
+	if _, _, _, err := AddPeer(Peer{Iface: "srv", Name: "new", Endpoint: "a.b:1"}, cfgs(t, raw)); err == nil {
+		t.Fatal("assigned the broadcast address of a /30")
+	}
+}
+
+func TestAddPeerRefusesAnExistingSectionName(t *testing.T) {
+	raw := "package network\n\nconfig interface 'srv'\n\toption proto 'wireguard'\n\toption private_key 'x'\n\tlist addresses '10.8.0.1/24'\n\nconfig wireguard_srv 'peer_srv_my_dev'\n\toption public_key 'AAAA'\n\tlist allowed_ips '10.8.0.9/32'\n"
+	if _, _, _, err := AddPeer(Peer{Iface: "srv", Name: "my-dev", Endpoint: "a.b:1"}, cfgs(t, raw)); err == nil {
+		t.Fatal("overwrote an existing peer section")
+	}
+}

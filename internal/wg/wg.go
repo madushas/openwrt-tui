@@ -309,10 +309,10 @@ func AddPeer(p Peer, cfgs []uci.Config) (ch []changes.Change, clientConf string,
 		}
 	}
 	net := srvAddr.Masked()
+	bc := broadcast(net)
 	var ip netip.Addr
 	for a := net.Addr().Next(); net.Contains(a); a = a.Next() {
-		last := a.As4()[3]
-		if last == 255 || last == 0 {
+		if a == bc || a == net.Addr() { // never the network or broadcast address
 			continue
 		}
 		if !taken[a] {
@@ -332,6 +332,9 @@ func AddPeer(p Peer, cfgs []uci.Config) (ch []changes.Change, clientConf string,
 		return nil, "", "", err
 	}
 	sec := "peer_" + p.Iface + "_" + strings.ReplaceAll(p.Name, "-", "_")
+	if has(cfgs, "network", sec) {
+		return nil, "", "", fmt.Errorf("network.%s already exists; choose another device name", sec)
+	}
 	var b builder
 	b.add("network", sec, "wireguard_"+p.Iface)
 	b.set("network", sec, "description", p.Name)
@@ -373,6 +376,15 @@ func checkEndpoint(e string) error {
 	return nil
 }
 
+// broadcast returns the last address of an IPv4 prefix.
+func broadcast(p netip.Prefix) netip.Addr {
+	b := p.Masked().Addr().As4()
+	for i := p.Bits(); i < 32; i++ {
+		b[i/8] |= 1 << (7 - uint(i%8))
+	}
+	return netip.AddrFrom4(b)
+}
+
 // ---- client connection to a provider ----
 
 // Client connects the router to another WireGuard server (a VPN provider or
@@ -385,6 +397,7 @@ type Client struct {
 	PSK        string // optional
 	Endpoint   string // host:port
 	FullTun    bool
+	Routed     string // split tunnel only: networks to send through it, e.g. "10.0.0.0/8, 192.168.50.0/24"
 }
 
 // NewClient builds the connection. The second result is the public key that
@@ -404,6 +417,9 @@ func NewClient(c Client, cfgs []uci.Config) ([]changes.Change, string, []string,
 	pf, err := netip.ParsePrefix(c.Address)
 	if err != nil || !pf.Addr().Is4() {
 		return nil, "", nil, fmt.Errorf("address: use something like 10.2.0.2/32")
+	}
+	if u, bad := overlaps(pf.Masked(), usedPrefixes(cfgs)); bad {
+		return nil, "", nil, fmt.Errorf("%s overlaps %s which is already in use", pf.Masked(), u)
 	}
 	if err := CheckKey(c.PeerPub); err != nil {
 		return nil, "", nil, fmt.Errorf("server public key: %w", err)
@@ -426,6 +442,18 @@ func NewClient(c Client, cfgs []uci.Config) ([]changes.Change, string, []string,
 	}
 	i := strings.LastIndex(c.Endpoint, ":")
 	host, port := c.Endpoint[:i], c.Endpoint[i+1:]
+	// Without full tunnel, only what is listed here (or the address prefix)
+	// is routed into the tunnel. A /32 address alone would route just the
+	// router's own VPN address, which looks connected but bypasses the VPN.
+	routed := strings.Fields(strings.ReplaceAll(c.Routed, ",", " "))
+	for _, a := range routed {
+		if p, err := netip.ParsePrefix(a); err != nil || !p.Addr().Is4() {
+			return nil, "", nil, fmt.Errorf("routed network %q: use IPv4 CIDR, e.g. 10.0.0.0/8", a)
+		}
+	}
+	if !c.FullTun && len(routed) == 0 && pf.Bits() == 32 {
+		return nil, "", nil, fmt.Errorf("a split tunnel with a /32 address routes nothing: list the networks to route, or send all traffic")
+	}
 	var warn []string
 	var b builder
 	n := c.Name
@@ -456,6 +484,10 @@ func NewClient(c Client, cfgs []uci.Config) ([]changes.Change, string, []string,
 					warn = append(warn, fmt.Sprintf("interface %s is already a WireGuard client; two connections both claiming the default route will fight. Use policy-based routing (pbr) to split clients between them", s.Ref()))
 				}
 			}
+		}
+	} else if len(routed) > 0 {
+		for _, a := range routed {
+			b.list("network", peer, "allowed_ips", a)
 		}
 	} else {
 		b.list("network", peer, "allowed_ips", pf.Masked().String())
