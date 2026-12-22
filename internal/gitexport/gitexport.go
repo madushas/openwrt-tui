@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/madushakv/owrt-tui/internal/discover"
 )
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,63}$`)
@@ -34,11 +36,8 @@ func Export(dir, router string, files map[string]string, message string) (bool, 
 			return false, fmt.Errorf("git init: %s", out)
 		}
 	}
-	sub := strings.Trim(regexp.MustCompile(`[^A-Za-z0-9._-]+`).ReplaceAllString(router, "_"), "._")
-	if sub == "" {
-		sub = "router"
-	}
-	target := filepath.Join(dir, sub)
+	target := discover.StateDir(dir, "", router)
+	sub := filepath.Base(target)
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		return false, err
 	}

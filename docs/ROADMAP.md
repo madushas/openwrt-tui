@@ -150,7 +150,7 @@ These need a design decision, so they are not started as patches:
 - [x] T7 Health WireGuard idle peers
 - [x] T8 Stream fallback quoting
 - [x] T9 Prune plan snapshots
-- [ ] T10 Unique per-router directories
+- [x] T10 Unique per-router directories
 - [ ] Release v0.5.1
 - [ ] Release v0.5.2
 - [ ] 0.6 scope decision (Windows, IPv6 routes, ip rules, theme, tests)

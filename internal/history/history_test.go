@@ -118,3 +118,18 @@ func TestBaseline(t *testing.T) {
 		t.Fatalf("%+v %v", b, ok)
 	}
 }
+
+func TestRoutersWithSimilarNamesKeepSeparateDirs(t *testing.T) {
+	root := t.TempDir()
+	a, err := Open(root, "router:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Open(root, "router_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Dir() == b.Dir() {
+		t.Fatalf("two routers share %q", a.Dir())
+	}
+}

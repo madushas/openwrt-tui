@@ -136,3 +136,21 @@ func TestNewKeyPathNeverOverwrites(t *testing.T) {
 		t.Fatalf("got %s", p)
 	}
 }
+
+func TestStateNamesKeepSimilarRoutersApart(t *testing.T) {
+	a, b := StateName("router:1"), StateName("router_1")
+	if a == b || a == "" || b == "" {
+		t.Fatalf("%q vs %q", a, b)
+	}
+	root := t.TempDir()
+	legacy := filepath.Join(root, "history", "router_1")
+	if err := os.MkdirAll(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := StateDir(root, "history", "router:1"); got != legacy {
+		t.Fatalf("existing legacy data not used: %q", got)
+	}
+	if got := StateDir(root, "history", "other"); got == legacy {
+		t.Fatal("a new router reused another router's directory")
+	}
+}
