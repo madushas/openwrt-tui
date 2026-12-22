@@ -49,7 +49,9 @@ func (r *Root) Close() {
 	}
 }
 
-func (r *Root) Init() tea.Cmd { return r.c.Init() }
+func (r *Root) Init() tea.Cmd {
+	return tea.Batch(r.c.Init(), tea.RequestBackgroundColor)
+}
 
 func (r *Root) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if r.app != nil {
@@ -59,6 +61,9 @@ func (r *Root) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case tea.WindowSizeMsg:
 		r.w, r.h = m.Width, m.Height
+		return r, nil
+	case tea.BackgroundColorMsg:
+		followBackground(m)
 		return r, nil
 	case toastMsg:
 		r.note = m

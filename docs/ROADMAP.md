@@ -115,8 +115,8 @@ These need a design decision, so they are not started as patches:
 - **Network**: IPv6 route editing - [MODIFY] `internal/tui/network.go`,
   `internal/netedit`.
 - **Network**: an ip-rule editor (policy routing outside pbr) - same files.
-- **Theme**: follow the terminal background (`tea.RequestBackgroundColor`) so
-  the light theme also paints a background where the terminal allows it.
+- **Theme**: done - the terminal background picks dark or light unless a theme
+  was saved (`tea.RequestBackgroundColor`).
 - **Packages**: a wrapping, scrolling detail pane (`internal/tui/packages.go`).
 - **Test infrastructure**: `-short` mode and a 30 s `-fuzz` CI step are done;
   still open: a committed fuzz corpus and a coverage floor for `changes`,
