@@ -61,6 +61,10 @@ Release: update `CHANGELOG.md`, tag `v0.5.1` (PR to main, then tag).
 
 ### v0.5.2 - robustness
 
+Shipped together with 0.5.1: all ten tasks were ready in one go, so there is
+one patch release instead of two. The section stays as the record of the
+grouping; the next patch picks up whatever remains.
+
 **T5. Sanitize zero-width and tag characters** (commit `fix(transport): strip
 invisible characters from router output`)
 - [MODIFY] `internal/transport/sanitize.go` - U+200B-U+200D, U+2060, U+FEFF and
