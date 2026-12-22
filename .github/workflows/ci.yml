@@ -27,6 +27,9 @@ jobs:
         if: runner.os != 'Windows'
       - run: go test -count=1 ./...
         if: runner.os == 'Windows'
+      - name: fuzz the parsers
+        if: runner.os == 'Linux'
+        run: go test ./internal -run '^$' -fuzz FuzzParsers -fuzztime 30s
 
   lint:
     runs-on: ubuntu-24.04

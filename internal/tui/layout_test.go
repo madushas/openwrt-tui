@@ -31,6 +31,9 @@ func checkFrame(a *App, w, h int) []string {
 // Every screen, at every size from the smallest supported to a huge terminal,
 // must fit in the terminal: no line wider than it, no more lines than it has.
 func TestEveryScreenFitsEverySize(t *testing.T) {
+	if testing.Short() {
+		t.Skip("the full screen x size matrix; run without -short")
+	}
 	a := newApp(t, false)
 	pump(t, a, a.Init())
 	for _, s := range a.screens {

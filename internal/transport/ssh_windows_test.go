@@ -7,11 +7,19 @@ import (
 	"testing"
 )
 
-// The ssh transport shares one connection through Unix control sockets, which
-// Windows does not have. It must say so instead of building a bogus path.
-func TestSSHTransportRefusesWindows(t *testing.T) {
-	_, err := NewSSH("router", true)
-	if err == nil || !strings.Contains(err.Error(), "WSL") {
-		t.Fatalf("expected a clear refusal, got %v", err)
+// Windows has no Unix control sockets, so it uses its OpenSSH without a
+// shared ControlMaster connection: every command is its own ssh call.
+func TestSSHOnWindowsHasNoControlMaster(t *testing.T) {
+	s, err := NewSSH("router", true)
+	if err != nil {
+		t.Skipf("no ssh client on this machine: %v", err)
+	}
+	for _, a := range s.baseArgs() {
+		if strings.Contains(a, "ControlMaster") || strings.Contains(a, "ControlPath") || strings.Contains(a, "ControlPersist") {
+			t.Fatalf("ControlMaster is Unix-only: %v", s.baseArgs())
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
 	}
 }
