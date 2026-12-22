@@ -117,7 +117,7 @@ These need a design decision, so they are not started as patches:
 - **Network**: an ip-rule editor (policy routing outside pbr) - same files.
 - **Theme**: done - the terminal background picks dark or light unless a theme
   was saved (`tea.RequestBackgroundColor`).
-- **Packages**: a wrapping, scrolling detail pane (`internal/tui/packages.go`).
+- **Packages**: done - the detail pane wraps and scrolls (pgup/pgdn).
 - **Test infrastructure**: `-short` mode and a 30 s `-fuzz` CI step are done;
   still open: a committed fuzz corpus and a coverage floor for `changes`,
   `session` and `transport`.

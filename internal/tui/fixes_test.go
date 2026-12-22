@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -186,5 +187,25 @@ func TestEmptyPackageSearchExplainsTheIndex(t *testing.T) {
 	v := plain(p.View(100, 20))
 	if !strings.Contains(v, "press U") {
 		t.Fatalf("no hint for an empty list:\n%s", v)
+	}
+}
+
+func TestPackageDetailWrapsAndScrolls(t *testing.T) {
+	a := newApp(t, true)
+	p := scr(a, "Packages").(*packagesScreen)
+	var b strings.Builder
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&b, "line %02d: %s\n", i, strings.Repeat("x", 30))
+	}
+	p.detail = b.String()
+	p.loading, p.list = false, nil
+	first := plain(p.View(60, 20))
+	if !strings.Contains(first, "line 00") {
+		t.Fatalf("detail not shown:\n%s", first)
+	}
+	p.Update(tea.KeyPressMsg{Code: tea.KeyPgDown})
+	after := plain(p.View(60, 20))
+	if strings.Contains(after, "line 00") || !strings.Contains(after, "line 08") {
+		t.Fatalf("detail did not scroll:\n%s", after)
 	}
 }
