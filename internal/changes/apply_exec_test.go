@@ -165,6 +165,9 @@ func TestApplyScriptRollsBackUnlessConfirmed(t *testing.T) {
 	if got := e.configText(t); got != "old\n" {
 		t.Fatalf("configuration after rollback = %q, want the snapshot %q", got, "old\n")
 	}
+	if _, err := os.Stat(filepath.Join(e.state, plan.ID)); err == nil {
+		t.Fatal("the snapshot was kept after a rollback")
+	}
 	if l := e.logText(); strings.Contains(l, "UNSAFE") {
 		t.Fatalf("the watchdog copied outside the sandbox:\n%s", l)
 	}
@@ -193,6 +196,9 @@ func TestApplyScriptConfirmPreventsRollback(t *testing.T) {
 	out, code := e.run(t, cmd)
 	if code != 0 || !strings.Contains(out, "confirmed") {
 		t.Fatalf("confirm exited %d: %q", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(e.state, plan.ID)); err == nil {
+		t.Fatal("the snapshot was kept after confirm")
 	}
 	time.Sleep(3 * time.Second) // past the watchdog's sleep
 	if _, err := os.Stat(filepath.Join(e.state, plan.ID+".rolledback")); err == nil {

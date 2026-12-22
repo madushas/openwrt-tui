@@ -114,6 +114,7 @@ func (s *Set) Script(p Plan) (string, error) {
 		_, _ = fmt.Fprintf(&b, "    if cp -a %s/. %s/; then\n", q(d), q(configDir))
 		b.WriteString("      reload_config\n")
 		_, _ = fmt.Fprintf(&b, "      echo rolled-back > %s\n", q(d+".rolledback"))
+		_, _ = fmt.Fprintf(&b, "      rm -rf %s\n", q(d))
 		b.WriteString("    else\n")
 		_, _ = fmt.Fprintf(&b, "      echo rollback-failed > %s\n", q(d+".rollback-failed"))
 		b.WriteString("    fi\n")
@@ -201,9 +202,11 @@ func ConfirmCommand(id string) (string, error) {
 	}
 	base := shq.Quote(stateDir + "/" + id)
 	// The .act lock is shared with the watchdog: if it holds the lock, the
-	// restore has already started and confirming would be a lie.
+	// restore has already started and confirming would be a lie. The snapshot
+	// is no longer needed once the change is kept, so it is removed (the
+	// markers beside it stay for the status).
 	return fmt.Sprintf("if [ -e %[1]s.rolledback ] || [ -e %[1]s.rollback-failed ]; then echo 'the router already rolled back' >&2; exit 1; fi; "+
-		"if mkdir %[1]s.act 2>/dev/null; then touch %[1]s.confirm; rmdir %[1]s.act; echo confirmed; "+
+		"if mkdir %[1]s.act 2>/dev/null; then touch %[1]s.confirm; rm -rf %[1]s; rmdir %[1]s.act; echo confirmed; "+
 		"else echo 'the router is rolling back; too late to confirm' >&2; exit 2; fi", base), nil
 }
 
@@ -226,5 +229,5 @@ func RestoreCommand(id string) (string, error) {
 		return "", fmt.Errorf("invalid plan id")
 	}
 	d := shq.Quote(stateDir + "/" + id)
-	return fmt.Sprintf("[ -d %[1]s ] && cp -a %[1]s/. %[2]s/ && touch %[1]s.confirm && reload_config && echo restored", d, shq.Quote(configDir)), nil
+	return fmt.Sprintf("[ -d %[1]s ] && cp -a %[1]s/. %[2]s/ && touch %[1]s.confirm && reload_config && rm -rf %[1]s && echo restored", d, shq.Quote(configDir)), nil
 }

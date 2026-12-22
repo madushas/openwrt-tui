@@ -149,7 +149,7 @@ These need a design decision, so they are not started as patches:
 - [x] T6 Postcheck keepalive-aware
 - [x] T7 Health WireGuard idle peers
 - [x] T8 Stream fallback quoting
-- [ ] T9 Prune plan snapshots
+- [x] T9 Prune plan snapshots
 - [ ] T10 Unique per-router directories
 - [ ] Release v0.5.1
 - [ ] Release v0.5.2
