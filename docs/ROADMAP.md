@@ -118,8 +118,8 @@ These need a design decision, so they are not started as patches:
 - **Theme**: done - the terminal background picks dark or light unless a theme
   was saved (`tea.RequestBackgroundColor`).
 - **Packages**: done - the detail pane wraps and scrolls (pgup/pgdn).
-- **Test infrastructure**: `-short` mode and a 30 s `-fuzz` CI step are done;
-  still open: a committed fuzz corpus and a coverage floor for `changes`,
+- **Test infrastructure**: `-short` mode, a 30 s `-fuzz` CI step and a
+  committed fuzz corpus are done; still open: a coverage floor for `changes`,
   `session` and `transport`.
 - **Device test**: run `docs/DEVICE-TEST.md` on real hardware (needs the
   router and a lab change); the write path has not been exercised on a device.
