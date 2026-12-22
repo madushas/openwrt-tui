@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -53,12 +54,24 @@ func split(line string) (sched, cmd string, ok bool) {
 	if err := ValidSchedule(strings.Join(f[:5], " ")); err != nil {
 		return "", "", false
 	}
-	rest := line
-	for i := 0; i < 5; i++ {
-		rest = strings.TrimLeft(rest, " \t")
-		rest = rest[strings.IndexAny(rest, " \t"):]
+	// Skip the five schedule fields using the same idea of a separator as
+	// strings.Fields (any Unicode space, not just space and tab).
+	pos, field, inField := 0, 0, false
+	for i, r := range line {
+		if unicode.IsSpace(r) {
+			inField = false
+			continue
+		}
+		if !inField {
+			field++
+			inField = true
+			if field == 6 {
+				pos = i
+				break
+			}
+		}
 	}
-	return strings.Join(f[:5], " "), strings.TrimSpace(rest), true
+	return strings.Join(f[:5], " "), strings.TrimSpace(line[pos:]), true
 }
 
 // Parse lists the jobs in a crontab. Other lines (comments, variables) are
