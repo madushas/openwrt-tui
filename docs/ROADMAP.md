@@ -124,8 +124,7 @@ These need a design decision, so they are not started as patches:
 
 ## Open questions (with the default I will take)
 
-- Windows ssh transport: support vs refuse? Default: refuse clearly now (T1),
-  prototype real support for 0.6.
+- Windows ssh transport: decided - supported with plain ssh calls (no ControlMaster).
 - Zero-width characters: some are legitimate in names (emoji ZWJ, Indic ZWNJ).
   Default: drop only U+200B and Unicode tag characters, keep ZWJ/ZWNJ.
 - Snapshot pruning: delete after confirm/rollback? Default: yes - History on
@@ -155,4 +154,4 @@ These need a design decision, so they are not started as patches:
 - [x] T10 Unique per-router directories
 - [ ] Release v0.5.1
 - [ ] Release v0.5.2
-- [ ] 0.6 scope decision (Windows, IPv6 routes, ip rules, theme, tests)
+- [x] 0.6 scope decision (Windows, IPv6 routes, ip rules, theme, tests)

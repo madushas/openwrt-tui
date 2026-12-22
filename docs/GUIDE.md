@@ -17,7 +17,7 @@ Move between screens with `1`-`9`, `0` (tenth screen) or the mouse; `:` or `ctrl
 | Screen | What it does | Keys |
 |---|---|---|
 | Dashboard | Live traffic, CPU, memory, clients | `i` interface, `p` pause, `+`/`-` speed, `u` bits/bytes, `j`/`k` clients, `R` reboot |
-| Network | Interfaces, bridges, VLANs, routes, policy routing (pbr), firewall zones, forwardings, rules, port forwards (sub-tabs) | `[` `]` sub-tab, `enter` edit, `n` new, `d` delete, `t` switch off/on, `K`/`J` move a rule or port forward up/down, `r` reload |
+| Network | Interfaces, bridges, VLANs, routes (IPv4 and IPv6), policy routing (pbr), IP rules, firewall zones, forwardings, rules, port forwards (sub-tabs) | `[` `]` sub-tab, `enter` edit, `n` new, `d` delete, `t` switch off/on, `K`/`J` move a rule or port forward up/down, `r` reload |
 | Wi-Fi | Radios and networks; options come from the hardware's real capabilities | `enter` edit, `t` enable/disable, `r` reload |
 | DHCP | Pools and reservations | `enter` edit, `n` new, `s` make static, `d` delete, `r` reload |
 | Clients | Every device in one list: leases, ARP, Wi-Fi stations, routing policy, traffic | `e` rename, `s` static lease, `b` block, `v` route via VPN/WAN, `x` kick, `w` wake, `t` sort by traffic, `r` reload |

@@ -4,6 +4,8 @@ A terminal UI for managing OpenWrt routers over SSH. Agentless: nothing is
 installed on the router. It uses the `ssh` you already have, so your
 `~/.ssh/config`, keys, agent and ProxyJump all apply.
 
+![The dashboard of the demo router](docs/dashboard.png)
+
 Current release: [v0.5.0](https://github.com/madushas/openwrt-tui/releases).
 Works against OpenWrt 25.12 (apk) and 24.10 or older (opkg), with fw4 or fw3.
 
@@ -49,8 +51,9 @@ owrt-tui -target root@192.168.1.1 ping 1.1.1.1
 
 - **Dashboard**: CPU, memory, flash, conntrack, temperature, interfaces, a
   traffic graph, per-device rates and clients with Wi-Fi signal.
-- **Network and firewall editors**: interfaces, bridges, VLANs, routes,
-  policy routing (pbr), zones, forwardings, rules and port forwards.
+- **Network and firewall editors**: interfaces, bridges, VLANs, IPv4 and IPv6
+  routes, policy routing (pbr and ip rules), zones, forwardings, rules and
+  port forwards.
 - **Wi-Fi**: radio and network forms built from the hardware's real capabilities.
 - **DHCP**: pools, reservations, and turning a live lease into a static one.
 - **Clients**: one list per device - rename, reserve, block, route via VPN or
@@ -90,6 +93,7 @@ lab router for changes that could cut your session.
 ## More
 
 - [Guide](docs/GUIDE.md): every screen and key, and how changes stay safe
+- [Roadmap](docs/ROADMAP.md): what is done and what is next
 - [Several routers](docs/ROUTERS.md): saved profiles and `compare`
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Security policy](SECURITY.md)
@@ -97,7 +101,9 @@ lab router for changes that could cut your session.
 ## Develop
 
 ```
-make check     # vet, race-enabled tests, gofmt
+make check        # vet, race-enabled tests, gofmt
+make test-short   # skip the slow screen x size matrix
+make coverage     # coverage floors for the safety-critical packages
 ```
 
 Tests use a scripted fake transport, so no router is needed.
